@@ -593,7 +593,7 @@ async function resolveAmount(token, balance, channelId, mode) {
 
     if (String(token).toLowerCase() === 'all') return { value: Math.min(balance, limit) };
     const value = parsePrize(token, balance);
-    if (value !== null && value > limit) return { value, error: `the entry fee in this channel can be at most **${fmt(limit)}**!` };
+    if (value !== null && value > limit) return { value, error: `the maximum bet is **${fmt(limit)}**!` };
     return { value };
 }
 
@@ -621,7 +621,7 @@ async function startPaid(message, args, client) {
     const resolved = await resolveAmount(tokens[0], balance, message.channel.id, 'paid');
     const fee = resolved.value;
     if (fee === null) return send(message, usage);
-    if (resolved.error) return send(message, errorLine(name, resolved.error));
+    if (resolved.error) return sendTemporaryError(message, errorLine(name, resolved.error), 5000);
     if (fee < MIN_PRIZE) return send(message, errorLine(name, `the entry fee must be at least **${fmt(MIN_PRIZE)}**!`));
     if (fee > balance) return sendTemporaryError(message, errorLine(name, `you don't have enough ${cfg.CASH_NAME}!`));
     if (onCooldown(message, 'race')) return;
