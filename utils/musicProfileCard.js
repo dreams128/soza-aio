@@ -112,12 +112,12 @@ function drawCard(ctx, data, formatDuration) {
 
     // label bot di kanan atas
     ctx.fillStyle = ACCENT;
-    ctx.fillRect(W - 320, 0, 320, 64);
+    ctx.fillRect(W - 260, 0, 260, 46);
     ctx.fillStyle = '#ffffff';
-    ctx.font = `bold 28px ${FONT}`;
+    ctx.font = `bold 17px ${FONT}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(fit(ctx, 'SOZA MUSIC', 290), W - 160, 34);
+    ctx.fillText(fit(ctx, 'SOZA MUSIC', 230), W - 130, 24);
     ctx.restore();
 
     // avatar
