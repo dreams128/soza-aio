@@ -88,13 +88,13 @@ module.exports = {
             const friends = await Promise.all(top(stats.friends).map(async (e) => {
                 const member = message.guild.members.cache.get(e.key);
                 const friend = member?.user || await client.users.fetch(e.key).catch(() => null);
-                return { ms: e.ms, name: member?.displayName || friend?.globalName || friend?.username || 'Unknown User' };
+                return { ms: e.ms, name: friend?.username || 'Unknown User' };
             }));
             const tracks = top(stats.tracks).map((e) => ({ ms: e.ms, name: e.title || 'Unknown track' }));
 
             const png = await renderMusicProfile({
                 botName: client.user.username,
-                username: message.guild.members.cache.get(user.id)?.displayName || user.globalName || user.username,
+                username: user.username,
                 avatarUrl: user.displayAvatarURL({ extension: 'png', size: 256 }),
                 theme: stats.background,
                 backgroundBuffer: stats.bgImage ? Buffer.from(stats.bgImage.buffer ?? stats.bgImage) : null,
