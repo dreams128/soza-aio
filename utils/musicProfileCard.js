@@ -111,13 +111,23 @@ function drawCard(ctx, data, formatDuration) {
     for (let i = 0; i < 5; i += 1) { ctx.beginPath(); ctx.moveTo(0, 200 + i * 12); ctx.lineTo(W, 170 + i * 12); ctx.stroke(); }
 
     // label bot di kanan atas
+    // label kecil menempel di atas, sudut bawah membulat, ada jarak dari tepi kanan
+    const lx = W - 30 - 204;
     ctx.fillStyle = ACCENT;
-    ctx.fillRect(W - 260, 0, 260, 46);
+    ctx.beginPath();
+    ctx.moveTo(lx, 0);
+    ctx.lineTo(lx + 204, 0);
+    ctx.lineTo(lx + 204, 34);
+    ctx.arcTo(lx + 204, 42, lx + 196, 42, 8);
+    ctx.lineTo(lx + 8, 42);
+    ctx.arcTo(lx, 42, lx, 34, 8);
+    ctx.closePath();
+    ctx.fill();
     ctx.fillStyle = '#ffffff';
-    ctx.font = `bold 17px ${FONT}`;
+    ctx.font = `bold 20px ${FONT}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(fit(ctx, 'SOZA MUSIC', 230), W - 130, 24);
+    ctx.fillText(fit(ctx, 'SOZA MUSIC', 190), lx + 102, 22);
     ctx.restore();
 
     // avatar
