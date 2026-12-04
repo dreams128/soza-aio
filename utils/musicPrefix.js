@@ -12,9 +12,10 @@ const MUSIC_COMMANDS = {
     join: 'join',
     leave: 'leave',
     247: '247',
+    profile: 'profile',
 };
 
-// Every music command name (play, p, stop, autoplay, ap, join, leave, 247) only works as "s!..."; the normal "." prefix ignores them.
+// Every music command name (play, p, stop, autoplay, ap, join, leave, 247, profile) only works as "s!..."; the normal "." prefix ignores them.
 const MUSIC_PREFIX_ONLY = new Set(Object.keys(MUSIC_COMMANDS));
 
 /**

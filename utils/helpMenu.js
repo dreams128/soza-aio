@@ -153,6 +153,7 @@ const MUSIC_HELP = {
     join: { usage: '', description: 'Join your voice channel without playing music.' },
     leave: { usage: '', description: 'Leave your voice channel.' },
     247: { usage: '', description: 'Toggle 24/7 mode (stay in voice).' },
+    profile: { usage: '[user] | background (send an image)', description: 'Show your music profile card, or change its background.' },
 };
 
 let catalogCache = { key: null, time: 0, data: null };
