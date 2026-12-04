@@ -2479,6 +2479,7 @@ module.exports = (client) => {
         };
 
         setInterval(cleanupOrphanedResources, 3 * 60 * 1000);
+        require('../utils/musicStats').start(client); // catat waktu dengar untuk s!profile
 
         client.on('error', async (error) => {
             // A Discord client error does not reliably identify the affected
