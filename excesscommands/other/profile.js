@@ -5,6 +5,11 @@ const { renderMusicProfile, prepareBackground, THEMES, DEFAULT_THEME } = require
 
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
 
+const reply = (message, payload) => message.reply({
+    ...(typeof payload === 'string' ? { content: payload } : payload),
+    allowedMentions: { parse: [], repliedUser: false }
+});
+
 const DISCORD_CDN = new Set(['cdn.discordapp.com', 'media.discordapp.net']);
 
 /** Gambar dari: lampiran pesan ini, lampiran pesan yang di-reply, atau link gambar Discord (cdn.discordapp.com). */
