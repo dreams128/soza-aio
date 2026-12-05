@@ -288,8 +288,10 @@ const handleVoiceStateUpdate = async (client, oldState, newState) => {
       const roomName = (pref?.name || `${member.user.username}'s channel`).slice(0, 100);
       const trusted = (pref?.trustedUserIds || []).filter(id => id !== member.user.id);
       const blocked = (pref?.blockedUserIds || []).filter(id => id !== member.user.id);
-      const everyoneAllow = [PermissionsBitField.Flags.ViewChannel];
+      const everyoneAllow = [];
       const everyoneDeny = [];
+      if (pref?.isHidden) everyoneDeny.push(PermissionsBitField.Flags.ViewChannel);
+      else everyoneAllow.push(PermissionsBitField.Flags.ViewChannel);
       if (pref?.isPrivate) everyoneDeny.push(PermissionsBitField.Flags.Connect);
       else everyoneAllow.push(PermissionsBitField.Flags.Connect);
       if (pref && pref.chatEnabled === false) everyoneDeny.push(PermissionsBitField.Flags.SendMessages);
@@ -339,6 +341,7 @@ const handleVoiceStateUpdate = async (client, oldState, newState) => {
         name: roomName,
         description: '',
         isPrivate: !!pref?.isPrivate,
+        isHidden: !!pref?.isHidden,
         chatEnabled: pref ? pref.chatEnabled !== false : true,
         trustedUserIds: trusted,
         blockedUserIds: blocked
