@@ -53,31 +53,31 @@ async function takeSlot(userId, today) {
 async function grant(userId, kind, rng) {
     if (kind === 'floot') {
         await Lootbox.updateOne({ userId }, { $inc: { fboxcount: 1 } });
-        return `${emojis.floot()} **1** fabled lootbox`;
+        return { text: `${emojis.floot()} **1** fabled lootbox`, amount: 1 };
     }
     if (kind === 'cash') {
         const n = between(CASH, rng);
         await Economy.add(userId, n);
-        return `${cfg.CASH_EMOJI} **${fmt(n)}**`;
+        return { text: `${cfg.CASH_EMOJI} **${fmt(n)}**`, amount: n };
     }
     if (kind === 'lootbox') {
         const n = between(BOX, rng);
         await Lootbox.updateOne({ userId }, { $inc: { boxcount: n } });
-        return `${emojis.lootbox()} **${n}** lootbox`;
+        return { text: `${emojis.lootbox()} **${n}** lootbox`, amount: n };
     }
     if (kind === 'crate') {
         const n = between(BOX, rng);
         await crateDb.addCrates(userId, n);
-        return `${emojis.crate()} **${n}** weapon crate`;
+        return { text: `${emojis.crate()} **${n}** weapon crate`, amount: n };
     }
     if (kind === 'gem') {
         const gem = Object.values(gems.GEMS).find((g) => g.type === 'Special' && g.rank === 'fabled');
         await gems.addGems(userId, { [gem.key]: 1 });
-        return `${gem.emoji} **1** fabled special gem`;
+        return { text: `${gem.emoji} **1** fabled special gem`, amount: 1 };
     }
     const n = between(SHARDS, rng);
     await Crate.updateOne({ userId }, { $inc: { shards: n } }, { upsert: true });
-    return `${emojis.shard()} **${fmt(n)}** weapon shards`;
+    return { text: `${emojis.shard()} **${fmt(n)}** weapon shards`, amount: n };
 }
 
 const KINDS = ['cash', 'lootbox', 'crate', 'gem', 'shards'];
@@ -94,12 +94,16 @@ const LINES = {
 
 /* Coba jatuhkan hadiah event. Return { text, count } atau null (bukan event / tidak beruntung / jatah habis). */
 async function tryDrop(userId, { now = Date.now(), rng = Math.random } = {}) {
-    if (!activeEvent(now)) return null;
+    const event = activeEvent(now);
+    if (!event) return null;
     if (rng() >= DROP_CHANCE) return null;
     const count = await takeSlot(userId, crateDb.dayNumber(now));
     if (!count) return null;
     const kind = rng() < FLOOT_CHANCE ? 'floot' : KINDS[Math.floor(rng() * KINDS.length)];
-    return { text: await grant(userId, kind, rng), count, kind };
+    const reward = await grant(userId, kind, rng);
+    // Catat untuk `sev drop` (tidak ditunggu, tidak pernah error)
+    require('./eventDropLog').record(userId, event.name, { kind, amount: reward.amount, count }, now);
+    return { text: reward.text, count, kind };
 }
 
 /* Panggil setelah hunt / battle berhasil. Kirim satu baris pesan kalau dapat hadiah. Tidak pernah melempar error. */
