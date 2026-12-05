@@ -55,6 +55,28 @@ function randomQuest(random = Math.random, exclude = []) {
     return { qid: Math.floor(random() * 1e9), name, level, prize, count: 0, locked: false, done: false };
 }
 
+/* ---------- quest harian ---------- */
+
+/**
+ * Pastikan quest hari ini sudah dibuat. Tiap hari berganti: quest yang belum selesai diganti, yang sudah selesai
+ * (belum diklaim) tetap ada. Jumlah quest per hari acak 2-3, masing-masing punya hadiah sendiri.
+ * Dipanggil saat melihat quest DAN saat mencatat progres, supaya progres sebelum cek `sq` tetap terhitung.
+ */
+async function refreshQuests(userId, now = Date.now(), random = Math.random) {
+    const today = dayNumber(now);
+    const old = await Quest.findOneAndUpdate(
+        { userId, questDay: { $ne: today } }, { $set: { questDay: today } }
+    ).lean();
+    if (!old) return;
+    const kept = (old.quests || []).filter((q) => q.done);
+    const target = 2 + Math.floor(random() * 2);
+    const fresh = [];
+    for (let i = kept.length; i < target; i++) {
+        fresh.push(randomQuest(random, [...kept, ...fresh].map((q) => q.name)));
+    }
+    await Quest.updateOne({ userId }, { $set: { quests: [...kept, ...fresh] } });
+}
+
 /* ---------- hadiah ---------- */
 
 /** Berikan hadiah { cash, lootbox, crate, shards }. */
@@ -115,6 +137,11 @@ async function track(userId, key, { count = 1, now = Date.now(), ranks } = {}) {
                 await Quest.updateOne(fast, { $inc: inc });
             }
         }
+        // Belum pernah cek `sq` hari ini? Buat quest hari ini dulu supaya progres ini ikut terhitung.
+        if (data.QUESTS[key] || key === 'hunt') {
+            if (!(await Quest.exists({ userId }))) await ensure(userId);
+            await refreshQuests(userId, now);
+        }
         const finished = await trackQuests(userId, key, count, ranks);
         // Quest "find" dihitung dari rank hewan hasil hunt.
         if (key === 'hunt' && ranks?.length) finished.push(...await trackQuests(userId, 'find', 1, ranks));
@@ -159,20 +186,7 @@ async function getState(userId, { now = Date.now(), random = Math.random } = {})
     await settleFindQuests();
     await rollover(userId, now);
     const today = dayNumber(now);
-    // Tiap hari berganti: quest yang belum selesai diganti, yang sudah selesai (belum diklaim) tetap ada.
-    // Jumlah quest per hari acak 2-3, masing-masing punya hadiah sendiri.
-    const old = await Quest.findOneAndUpdate(
-        { userId, questDay: { $ne: today } }, { $set: { questDay: today } }
-    ).lean();
-    if (old) {
-        const kept = (old.quests || []).filter((q) => q.done);
-        const target = 2 + Math.floor(random() * 2);
-        const fresh = [];
-        for (let i = kept.length; i < target; i++) {
-            fresh.push(randomQuest(random, [...kept, ...fresh].map((q) => q.name)));
-        }
-        await Quest.updateOne({ userId }, { $set: { quests: [...kept, ...fresh] } });
-    }
+    await refreshQuests(userId, now, random);
     const doc = await Quest.findOne({ userId }).lean();
     return {
         daily: doc.daily || {}, dailyClaimed: !!doc.dailyClaimed,
