@@ -296,7 +296,7 @@ async function loadEmojiImage(emoji) {
     if (!imageCache.has(url)) {
         const { loadImage } = require('@napi-rs/canvas');
         const axios = require('axios');
-        imageCache.set(url, axios.get(url, { responseType: 'arraybuffer', timeout: 4000 })
+        imageCache.set(url, axios.get(url, { responseType: 'arraybuffer', timeout: 2500 })
             .then((res) => loadImage(Buffer.from(res.data)))
             .catch(() => { imageCache.delete(url); return null; }));
         if (imageCache.size > 200) imageCache.delete(imageCache.keys().next().value);
@@ -314,7 +314,8 @@ async function renderProfile(data) {
     const ctx = canvas.getContext('2d');
     ctx.scale(SCALE, SCALE);
     drawProfile(ctx, { ...data, wallpaper }, shared.font, fmt);
-    return canvas.toBuffer('image/png');
+    // encode() jalan di thread lain, jadi bot tidak tersendat saat membuat PNG
+    return typeof canvas.encode === 'function' ? canvas.encode('png') : canvas.toBuffer('image/png');
 }
 
 module.exports = {
