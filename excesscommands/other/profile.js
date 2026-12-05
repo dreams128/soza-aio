@@ -1,7 +1,7 @@
 const { AttachmentBuilder } = require('discord.js');
 const axios = require('axios');
 const { getStats, setBackground, top, formatDuration } = require('../../utils/musicStats');
-const { renderMusicProfile, prepareBackground, THEMES, DEFAULT_THEME } = require('../../utils/musicProfileCard');
+const { renderMusicProfile, prepareBackground, loadAvatar, THEMES, DEFAULT_THEME } = require('../../utils/musicProfileCard');
 
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
 
@@ -80,6 +80,10 @@ module.exports = {
         if (user.bot) return reply(message, 'Bots do not have a music profile!');
 
         try {
+            message.channel.sendTyping?.().catch(() => {});
+            const avatarUrl = user.displayAvatarURL({ extension: 'png', size: 256 });
+            // Avatar diunduh bersamaan dengan pengambilan data
+            const avatarPromise = loadAvatar(avatarUrl);
             const stats = await getStats(user.id);
 
             const servers = top(stats.servers).map((e) => ({
@@ -95,7 +99,7 @@ module.exports = {
             const png = await renderMusicProfile({
                 botName: client.user.username,
                 username: user.username,
-                avatarUrl: user.displayAvatarURL({ extension: 'png', size: 256 }),
+                avatarUrl, avatarPromise,
                 theme: stats.background,
                 backgroundBuffer: stats.bgImage ? Buffer.from(stats.bgImage.buffer ?? stats.bgImage) : null,
                 totalMs: stats.totalMs || 0,
