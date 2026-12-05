@@ -138,7 +138,18 @@ module.exports = {
         if (!target) return fail(message, `wrong arguments! Usage: \`${cfg.PREFIX}profile [@user]\``);
         if (target.bot) return fail(message, "bots don't have a profile!");
 
-        const [profile, prefs] = await Promise.all([Level.getProfile(target.id), ProfileCard.getWithWallpaper(target.id)]);
+        message.channel.sendTyping?.().catch(() => {});
+        const { shared } = require('../levelUpCard');
+        // Semua pengambilan data jalan bersamaan (tidak berurutan) supaya kartu cepat jadi
+        const [profile, prefs, ranking, cash, team, spouse, avatar] = await Promise.all([
+            Level.getProfile(target.id),
+            ProfileCard.getWithWallpaper(target.id),
+            CATEGORIES.level.rankOf(target.id, { scope: 'global' }).catch(() => null),
+            Economy.getCash(target.id).catch(() => 0),
+            teamOf(target.id).catch(() => ({ teamName: null, animals: [] })),
+            spouseOf(target.id, message, client).catch(() => null),
+            shared.loadAvatar(target.displayAvatarURL?.({ extension: 'png', size: 256 }) ?? null)
+        ]);
         const member = message.guild.members.cache.get(target.id);
         if (!profile) {
             return fail(message, `**${card.cardName(member?.displayName, target.username)}** hasn't registered yet! They need to use any economy command first.`);
@@ -146,16 +157,7 @@ module.exports = {
         if (target.id !== message.author.id && prefs && prefs.isPublic === false) {
             return fail(message, 'this profile is private!');
         }
-
-        const { shared } = require('../levelUpCard');
         const { level, into, needed } = progress(profile.xp);
-        const [ranking, cash, team, spouse, avatar] = await Promise.all([
-            CATEGORIES.level.rankOf(target.id, { scope: 'global' }).catch(() => null),
-            Economy.getCash(target.id).catch(() => 0),
-            teamOf(target.id).catch(() => ({ teamName: null, animals: [] })),
-            spouseOf(target.id, message, client).catch(() => null),
-            shared.loadAvatar(target.displayAvatarURL?.({ extension: 'png', size: 256 }) ?? null)
-        ]);
 
         try {
             const png = await card.renderProfile({
