@@ -60,7 +60,8 @@ function panel(ctx, { x, y, w, h, title, rows, formatDuration, accent }) {
     }
     rows.slice(0, 3).forEach((row, i) => {
         const cy = y + 54 + i * 34;
-        ctx.fillStyle = accent;
+        // Juara 1 pakai warna aksen, juara 2 dan 3 abu-abu (seperti Jockie Music)
+        ctx.fillStyle = i === 0 ? accent : '#6f7380';
         roundRect(ctx, x + 20, cy, 24, 24, 5);
         ctx.fill();
         ctx.fillStyle = '#ffffff';
@@ -163,6 +164,19 @@ function drawCard(ctx, data, formatDuration) {
     panel(ctx, { x: 30, y: 402, w: 840, h: 162, title: 'TOP TRACKS', rows: data.tracks, formatDuration, accent: ACCENT });
 }
 
+/** Avatar disimpan sebentar di memori (5 menit) supaya perintah berikutnya tidak mengunduh ulang. */
+const avatarCache = new Map();
+function loadAvatar(url) {
+    if (!url) return Promise.resolve(null);
+    const hit = avatarCache.get(url);
+    if (hit && Date.now() - hit.at < 5 * 60 * 1000) return hit.promise;
+    if (avatarCache.size >= 100) avatarCache.delete(avatarCache.keys().next().value);
+    const { loadImage } = require('@napi-rs/canvas');
+    const promise = loadImage(url).catch(() => { avatarCache.delete(url); return null; });
+    avatarCache.set(url, { at: Date.now(), promise });
+    return promise;
+}
+
 /** Buat gambar PNG (Buffer). Font opsional dipasang sekali. */
 let fontsReady = false;
 async function renderMusicProfile(data, formatDuration) {
@@ -177,13 +191,14 @@ async function renderMusicProfile(data, formatDuration) {
         }
         fontsReady = true;
     }
-    let avatar = null;
-    let backgroundImage = null;
-    if (data.backgroundBuffer) backgroundImage = await loadImage(data.backgroundBuffer).catch(() => null);
-    if (data.avatarUrl) avatar = await loadImage(data.avatarUrl).catch(() => null);
+    const [backgroundImage, avatar] = await Promise.all([
+        data.backgroundBuffer ? loadImage(data.backgroundBuffer).catch(() => null) : null,
+        data.avatarPromise ?? loadAvatar(data.avatarUrl)
+    ]);
     const canvas = createCanvas(W, H);
     drawCard(canvas.getContext('2d'), { ...data, avatar, backgroundImage }, formatDuration);
-    return canvas.toBuffer('image/png');
+    // encode() jalan di thread lain, jadi bot tidak tersendat
+    return typeof canvas.encode === 'function' ? canvas.encode('png') : canvas.toBuffer('image/png');
 }
 
 /** Gambar yang dikirim user -> JPEG W x H (potong tengah, isi penuh), maksimal ~350 KB supaya aman disimpan di database. */
@@ -202,4 +217,4 @@ async function prepareBackground(buffer) {
     return canvas.toBuffer('image/jpeg', 30);
 }
 
-module.exports = { W, H, THEMES, DEFAULT_THEME, drawCard, renderMusicProfile, prepareBackground, plain };
+module.exports = { W, H, THEMES, DEFAULT_THEME, drawCard, renderMusicProfile, prepareBackground, loadAvatar, plain };
