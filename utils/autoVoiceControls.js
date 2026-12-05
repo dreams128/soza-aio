@@ -13,12 +13,26 @@ const {
   UserSelectMenuBuilder
 } = require('discord.js');
 const path = require('node:path');
+const customEmoji = require('../funeconomy/customEmoji');
 const { TemporaryChannelModel, UserVoicePreferenceModel } = require('../models/autoVoice/schema');
 
 const Flags = PermissionsBitField.Flags;
 const BUTTON_PREFIX = 'tempvoice_btn_';
 const SELECT_PREFIX = 'tempvoice_select_';
 const MODAL_PREFIX = 'tempvoice_modal_';
+const PRIVACY_PREFIX = 'tempvoice_privacy_';
+const PRIVACY_OPTIONS = [
+  { value: 'lock', label: 'Lock', description: 'Only trusted users will be able to join your voice channel', emoji: 'pv_lock' },
+  { value: 'unlock', label: 'Unlock', description: 'Everyone will be able to join your voice channel', emoji: 'pv_unlock' },
+  { value: 'invisible', label: 'Invisible', description: 'Only trusted users will be able to view your voice channel', emoji: 'pv_invisible' },
+  { value: 'visible', label: 'Visible', description: 'Everyone will be able to view your voice channel', emoji: 'pv_visible' }
+];
+const PRIVACY_MESSAGES = {
+  lock: 'Your room is now locked. Only trusted users can join.',
+  unlock: 'Your room is now unlocked. Everyone can join.',
+  invisible: 'Your room is now invisible. Only trusted users can view it.',
+  visible: 'Your room is now visible. Everyone can view it.'
+};
 const BUTTON_GUIDE_NAME = 'tempvoice-button-guide.png';
 const BUTTON_GUIDE_PATH = path.join(__dirname, '..', 'attached_assets', 'canvas_1791526122911.png');
 
@@ -414,14 +428,16 @@ async function handleButton(interaction) {
 
   switch (action) {
     case 'privacy': {
-      record.isPrivate = !record.isPrivate;
-      await channel.permissionOverwrites.edit(guild.roles.everyone, {
-        ViewChannel: true,
-        Connect: !record.isPrivate
-      });
-      await syncMemberPermissions(channel, record, member.id);
-      await record.save();
-      await replyPrivate(interaction, `Room privacy is now ${record.isPrivate ? 'on' : 'off'}.`);
+      // Pilihan privasi seperti TempVoice: Lock, Unlock, Invisible, Visible
+      const menu = new StringSelectMenuBuilder()
+        .setCustomId(`${PRIVACY_PREFIX}${channel.id}`)
+        .setPlaceholder('Select a Privacy Option')
+        .addOptions(PRIVACY_OPTIONS.map(({ value, label, description, emoji }) => ({
+          value, label, description,
+          // Emoji kustom (diunggah otomatis saat bot siap); kalau belum ada, otomatis Unicode
+          emoji: customEmoji.button(customEmoji.get(emoji))
+        })));
+      await interaction.reply({ components: [new ActionRowBuilder().addComponents(menu)], ephemeral: true });
       break;
     }
     case 'waiting_room': {
@@ -604,6 +620,37 @@ async function handleUserSelection(interaction) {
   }
 }
 
+async function handlePrivacySelection(interaction) {
+  const match = interaction.customId.match(/^tempvoice_privacy_(.+)$/);
+  if (!match) return;
+
+  const context = await getRoomContext(interaction, match[1]);
+  if (context.error) {
+    await replyPrivate(interaction, context.error);
+    return;
+  }
+  const { guild, member, channel, record } = context;
+  if (record.userId !== member.id) {
+    await replyPrivate(interaction, 'Only the room owner can change the privacy.');
+    return;
+  }
+
+  const choice = interaction.values[0];
+  if (choice === 'lock') record.isPrivate = true;
+  else if (choice === 'unlock') record.isPrivate = false;
+  else if (choice === 'invisible') record.isHidden = true;
+  else if (choice === 'visible') record.isHidden = false;
+  else return;
+
+  await channel.permissionOverwrites.edit(guild.roles.everyone, {
+    ViewChannel: !record.isHidden,
+    Connect: !record.isPrivate
+  });
+  await syncMemberPermissions(channel, record, member.id);
+  await record.save();
+  await interaction.update({ content: PRIVACY_MESSAGES[choice], components: [] });
+}
+
 async function handleRegionSelection(interaction) {
   const match = interaction.customId.match(/^tempvoice_region_(.+)$/);
   if (!match) return;
@@ -637,6 +684,7 @@ async function saveOwnerPreferences(interaction) {
         userLimit: channel.userLimit || 0,
         rtcRegion: channel.rtcRegion || null,
         isPrivate: !!record.isPrivate,
+        isHidden: !!record.isHidden,
         chatEnabled: record.chatEnabled !== false,
         trustedUserIds: userIds(record, 'trustedUserIds'),
         blockedUserIds: userIds(record, 'blockedUserIds')
@@ -661,6 +709,8 @@ async function handle(interaction) {
       await handleUserSelection(interaction);
     } else if (interaction.isStringSelectMenu() && customId.startsWith('tempvoice_region_')) {
       await handleRegionSelection(interaction);
+    } else if (interaction.isStringSelectMenu() && customId.startsWith(PRIVACY_PREFIX)) {
+      await handlePrivacySelection(interaction);
     }
     if (!customId.startsWith(BUTTON_PREFIX + 'delete')) await saveOwnerPreferences(interaction);
   } catch (error) {
