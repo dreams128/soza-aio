@@ -26,7 +26,7 @@ module.exports = {
             const opponent = await resolveUser(message, args[0], client);
             if (!opponent) return fail(message, 'That is not a valid id!', 3000);
             if (onCooldown(message, 'battle')) return;
-            const error = await friend.challenge(message, opponent, args.slice(1).filter((a) => !/^\d+$/.test(a)));
+            const error = await friend.challenge(message, opponent, args.slice(1).filter((a, i, all) => !/^\d+$/.test(a) || /^(lvl|level)[=:]?$/i.test(all[i - 1] ?? '')));
             if (error) return fail(message, error, 4000);
             cooldown.start('battle', userId);
             return;
