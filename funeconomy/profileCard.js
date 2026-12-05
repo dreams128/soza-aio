@@ -20,6 +20,7 @@ const LIMITS = { about: 150, title: 20 };
 /** Teks yang aman digambar di canvas: buang emoji dan huruf khusus (font bergaya) yang tampil sebagai kotak. */
 function renderable(text) {
     return String(text ?? '')
+        .replace(/<a?:\w+:\d+>/g, '')
         .replace(/[\p{Extended_Pictographic}️‍]/gu, '')
         .replace(/[^ -ɏ‐-‧‰-⁞]/gu, '')
         .replace(/\s+/g, ' ')
@@ -59,6 +60,8 @@ function emojiImageUrl(emoji) {
 
 /** Emoji cincin ("⚪💍") -> [titik warna rank, cincin]. */
 function splitRingEmoji(emoji) {
+    const customs = String(emoji || '').match(/<a?:\w+:\d+>/g);
+    if (customs) return { dot: customs.length > 1 ? customs[0] : null, ring: customs[customs.length - 1] };
     const parts = [...String(emoji || '')].filter((c) => c !== '\ufe0f');
     return { dot: parts[0] || null, ring: parts.length > 1 ? parts[parts.length - 1] : null };
 }
