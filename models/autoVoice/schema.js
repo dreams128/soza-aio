@@ -18,6 +18,7 @@ const TemporaryChannelSchema = new mongoose.Schema({
   name: { type: String, default: 'Voice Channel' },
   description: { type: String, default: '' },
   isPrivate: { type: Boolean, default: false },
+  isHidden: { type: Boolean, default: false },
   waitingRoomEnabled: { type: Boolean, default: false },
   waitingRoomChannelId: { type: String, default: null },
   chatEnabled: { type: Boolean, default: true },
@@ -36,6 +37,7 @@ const UserVoicePreferenceSchema = new mongoose.Schema({
   userLimit: { type: Number, default: 0 },
   rtcRegion: { type: String, default: null },
   isPrivate: { type: Boolean, default: false },
+  isHidden: { type: Boolean, default: false },
   chatEnabled: { type: Boolean, default: true },
   trustedUserIds: { type: [String], default: [] },
   blockedUserIds: { type: [String], default: [] }
