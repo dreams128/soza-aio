@@ -31,15 +31,51 @@ async function findImage(message, arg) {
 const HELP = 'To use your own picture: send an image together with `s!profile background`, or reply to a message that has an image with `s!profile background`.\n'
     + `Or choose a ready-made theme: \`s!profile background <name>\` (${Object.keys(THEMES).join(', ')}). Use \`default\` to reset.`;
 
+// Buat dan kirim kartu profil musik. Dipakai oleh `s!profile` dan langsung setelah mengganti background.
+async function showProfile(message, user, client) {
+    try {
+        message.channel.sendTyping?.().catch(() => {});
+        const avatarUrl = user.displayAvatarURL({ extension: 'png', size: 256 });
+        // Avatar diunduh bersamaan dengan pengambilan data
+        const avatarPromise = loadAvatar(avatarUrl);
+        const stats = await getStats(user.id);
+
+        const servers = top(stats.servers).map((e) => ({
+            ms: e.ms, name: client.guilds.cache.get(e.key)?.name || 'Unknown Server'
+        }));
+        const friends = await Promise.all(top(stats.friends).map(async (e) => {
+            const member = message.guild.members.cache.get(e.key);
+            const friend = member?.user || await client.users.fetch(e.key).catch(() => null);
+            return { ms: e.ms, name: friend?.username || 'Unknown User' };
+        }));
+        const tracks = top(stats.tracks).map((e) => ({ ms: e.ms, name: e.title || 'Unknown track' }));
+
+        const png = await renderMusicProfile({
+            botName: client.user.username,
+            username: user.username,
+            avatarUrl, avatarPromise,
+            theme: stats.background,
+            backgroundBuffer: stats.bgImage ? Buffer.from(stats.bgImage.buffer ?? stats.bgImage) : null,
+            totalMs: stats.totalMs || 0,
+            servers, friends, tracks
+        }, formatDuration);
+
+        return reply(message, { files: [new AttachmentBuilder(png, { name: 'music-profile.png' })] });
+    } catch (error) {
+        console.error('Music profile error:', error);
+        return reply(message, 'Failed to build the music profile. Please try again later.');
+    }
+}
+
 // s!profile background (+ gambar) | s!profile set background <tema|default>
-async function setBackgroundCommand(message, args) {
+async function setBackgroundCommand(message, args, client) {
     const rest = args[0]?.toLowerCase() === 'set' ? args.slice(2) : args.slice(1);
     const choice = rest[0]?.toLowerCase();
 
     if (choice && (choice === 'default' || THEMES[choice])) {
         const theme = choice === 'default' ? DEFAULT_THEME : choice;
         await setBackground(message.author.id, { theme });
-        return reply(message, `Your profile background has been set to **${theme}**!`);
+        return showProfile(message, message.author, client);
     }
 
     const found = await findImage(message, rest[0]);
@@ -50,7 +86,7 @@ async function setBackgroundCommand(message, args) {
         const { data } = await axios.get(found.url, { responseType: 'arraybuffer', timeout: 15000, maxContentLength: MAX_IMAGE_BYTES });
         const image = await prepareBackground(Buffer.from(data));
         await setBackground(message.author.id, { image });
-        return reply(message, 'Your profile background has been set to your picture!');
+        return showProfile(message, message.author, client);
     } catch (error) {
         console.error('Music profile background error:', error.message);
         return reply(message, 'I could not use that image. Please try another one.');
@@ -64,7 +100,7 @@ module.exports = {
     async execute(message, args, client) {
         const sub = args[0]?.toLowerCase();
         if (sub === 'background' || (sub === 'set' && args[1]?.toLowerCase() === 'background')) {
-            try { return await setBackgroundCommand(message, args); } catch (error) {
+            try { return await setBackgroundCommand(message, args, client); } catch (error) {
                 console.error('Music profile set error:', error);
                 return reply(message, 'Failed to change your background. Please try again later.');
             }
@@ -79,37 +115,6 @@ module.exports = {
         }
         if (user.bot) return reply(message, 'Bots do not have a music profile!');
 
-        try {
-            message.channel.sendTyping?.().catch(() => {});
-            const avatarUrl = user.displayAvatarURL({ extension: 'png', size: 256 });
-            // Avatar diunduh bersamaan dengan pengambilan data
-            const avatarPromise = loadAvatar(avatarUrl);
-            const stats = await getStats(user.id);
-
-            const servers = top(stats.servers).map((e) => ({
-                ms: e.ms, name: client.guilds.cache.get(e.key)?.name || 'Unknown Server'
-            }));
-            const friends = await Promise.all(top(stats.friends).map(async (e) => {
-                const member = message.guild.members.cache.get(e.key);
-                const friend = member?.user || await client.users.fetch(e.key).catch(() => null);
-                return { ms: e.ms, name: friend?.username || 'Unknown User' };
-            }));
-            const tracks = top(stats.tracks).map((e) => ({ ms: e.ms, name: e.title || 'Unknown track' }));
-
-            const png = await renderMusicProfile({
-                botName: client.user.username,
-                username: user.username,
-                avatarUrl, avatarPromise,
-                theme: stats.background,
-                backgroundBuffer: stats.bgImage ? Buffer.from(stats.bgImage.buffer ?? stats.bgImage) : null,
-                totalMs: stats.totalMs || 0,
-                servers, friends, tracks
-            }, formatDuration);
-
-            return reply(message, { files: [new AttachmentBuilder(png, { name: 'music-profile.png' })] });
-        } catch (error) {
-            console.error('Music profile error:', error);
-            return reply(message, 'Failed to build the music profile. Please try again later.');
-        }
+        return showProfile(message, user, client);
     }
 };
