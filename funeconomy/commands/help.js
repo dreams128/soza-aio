@@ -31,11 +31,11 @@ const codes = (names) => names.map((n) => `\`${n}\``).join(' ');
 function commandList(p) {
     const lines = [
         'Here is the list of commands!',
-        `For more info on profile, use \`${p}help profile\``,
-        ''
+        `For more info on profile, use \`${p}help profile\``
     ];
-    for (const [emoji, title, names] of CATEGORIES) lines.push(`### ${emoji} ${title}`, codes(names));
-    lines.push('### 🤗 Actions', codes(actionNames()), '-# Actions use the `soza` prefix, e.g. `soza hug @user`');
+    // Judul kategori tebal biasa (bukan ### yang besar) supaya rapat seperti OwO
+    for (const [emoji, title, names] of CATEGORIES) lines.push(`**${emoji} ${title}**`, codes(names));
+    lines.push('**🤗 Actions**', codes(actionNames()), '-# Actions use the `soza` prefix, e.g. `soza hug @user`');
     return lines.join('\n');
 }
 
@@ -50,7 +50,7 @@ module.exports = {
         if (!args.length) {
             return message.channel.send({
                 embeds: [{
-                    author: { name: 'Command List', icon_url: client?.user?.displayAvatarURL?.({ extension: 'png', size: 64 }) },
+                    author: { name: 'Command List', icon_url: message.author.displayAvatarURL({ extension: 'png', size: 64 }) },
                     description: commandList(cfg.PREFIX),
                     color: 0x7ab8f5
                 }],
