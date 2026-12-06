@@ -443,11 +443,22 @@ async function expireStaleRaces(client) {
 
 /* ---------- tombol Join ---------- */
 
-const ephemeral = (interaction, content) => interaction.reply({ content, flags: MessageFlags.Ephemeral });
+// Setelah deferUpdate (Join/Leave) balasan pribadi harus lewat followUp
+const ephemeral = (interaction, content) => (interaction.deferred || interaction.replied
+    ? interaction.followUp({ content, flags: MessageFlags.Ephemeral })
+    : interaction.reply({ content, flags: MessageFlags.Ephemeral }));
+const updateMessage = (interaction, payload) => (interaction.deferred ? interaction.editReply(payload) : interaction.update(payload));
 
 async function handleButton(interaction) {
     const [, action, raceId] = interaction.customId.split(':');
     if (!['join', 'start', 'cancel', 'leave'].includes(action) || !raceId) return;
+
+    // Join/Leave butuh beberapa query database. Discord hanya memberi waktu 3 detik untuk membalas tombol,
+    // jadi dibalas dulu (deferUpdate) lalu pesan lobby diedit setelah selesai. Kalau sudah kedaluwarsa, berhenti
+    // sebelum ada yang dibayar.
+    if (action === 'join' || action === 'leave') {
+        try { await interaction.deferUpdate(); } catch { return; }
+    }
 
     let race = null;
     try {
@@ -511,7 +522,7 @@ async function handleButton(interaction) {
         }
     }
 
-    await interaction.update(options(lobbyPayload(interaction.client, updated)));
+    await updateMessage(interaction, options(lobbyPayload(interaction.client, updated)));
     if (updated.players.length >= MAX_PLAYERS) {
         processRace(interaction.client, updated._id).catch((error) => console.error('[FUNECONOMY] Race start failed:', error));
     }
@@ -548,7 +559,7 @@ async function handleLeave(interaction, race) {
             schedule(interaction.client, updated);
         }
     }
-    await interaction.update(options(lobbyPayload(interaction.client, updated)));
+    await updateMessage(interaction, options(lobbyPayload(interaction.client, updated)));
 }
 
 /** Tombol Start / Cancel: hanya sponsor. */
