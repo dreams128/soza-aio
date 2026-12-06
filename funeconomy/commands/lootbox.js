@@ -13,6 +13,8 @@ module.exports = {
     async execute(message, args) {
         const userId = message.author.id;
         const name = displayName(message);
+        // "sbox f" / "sbox fabled" (+ jumlah atau all) membuka fabled lootbox, sama seperti "sfloot"
+        if (['f', 'fabled'].includes((args[0] || '').toLowerCase())) return require('./floot').execute(message, args.slice(1));
         const arg = (args[0] || '').toLowerCase();
 
         let count = 1;
