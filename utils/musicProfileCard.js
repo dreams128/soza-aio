@@ -19,6 +19,21 @@ const FONT = '"InterBold", "AfacadFlux", "Segoe UI", Arial, sans-serif';
 const FONT_REG = '"AfacadFlux", "InterBold", "Segoe UI", Arial, sans-serif';
 
 // Buang emoji/simbol yang sering tampil sebagai kotak di canvas.
+// Judul lagu dibersihkan seperti status voice: tanda kurung/siku/kurawal dan isinya dibuang, juga teks setelah "|".
+const BRACKETS = '\\([^()]*\\)|\\[[^\\[\\]]*\\]|\\{[^{}]*\\}|<[^<>]*>|（[^（）]*）|［[^［］]*］|【[^【】]*】|「[^「」]*」|『[^『』]*』|〈[^〈〉]*〉|《[^《》]*》|〔[^〔〕]*〕';
+function cleanTrackTitle(title) {
+    const original = String(title || '').replace(/\s+/g, ' ').trim();
+    let text = original;
+    let previous;
+    const brackets = new RegExp(BRACKETS, 'g');
+    do {
+        previous = text;
+        text = text.replace(brackets, ' ');
+    } while (text !== previous);
+    text = text.replace(/\s*[|｜].*$/, '').replace(/\s+/g, ' ').trim();
+    return text || original;
+}
+
 const plain = (text) => String(text || '')
     .replace(/[\p{Extended_Pictographic}️‍]/gu, '')
     .replace(/\s+/g, ' ')
@@ -161,7 +176,7 @@ function drawCard(ctx, data, formatDuration) {
 
     panel(ctx, { x: 30, y: 224, w: 410, h: 162, title: 'TOP SERVERS', rows: data.servers, formatDuration, accent: ACCENT });
     panel(ctx, { x: 460, y: 224, w: 410, h: 162, title: 'TOP FRIENDS', rows: data.friends, formatDuration, accent: ACCENT });
-    panel(ctx, { x: 30, y: 402, w: 840, h: 162, title: 'TOP TRACKS', rows: data.tracks, formatDuration, accent: ACCENT });
+    panel(ctx, { x: 30, y: 402, w: 840, h: 162, title: 'TOP TRACKS', rows: (data.tracks || []).map((row) => ({ ...row, name: cleanTrackTitle(row.name) })), formatDuration, accent: ACCENT });
 }
 
 /** Avatar disimpan sebentar di memori (5 menit) supaya perintah berikutnya tidak mengunduh ulang. */
@@ -217,4 +232,4 @@ async function prepareBackground(buffer) {
     return canvas.toBuffer('image/jpeg', 30);
 }
 
-module.exports = { W, H, THEMES, DEFAULT_THEME, drawCard, renderMusicProfile, prepareBackground, loadAvatar, plain };
+module.exports = { W, H, THEMES, DEFAULT_THEME, drawCard, renderMusicProfile, prepareBackground, loadAvatar, plain, cleanTrackTitle };
