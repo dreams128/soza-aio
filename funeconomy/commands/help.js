@@ -10,13 +10,53 @@ const HELP = {
     ].join('\n')
 };
 
-// "shelp" saja tidak membalas apa-apa (dianggap obrolan biasa); hanya "shelp profile" yang menampilkan bantuan.
+// Daftar command ekonomi seperti `owo help`, hanya kategori yang ada di bot ini.
+const CATEGORIES = [
+    ['🏅', 'Rankings', ['lb', 'my']],
+    ['💰', 'Economy', ['cash', 'give', 'daily', 'quest', 'checklist', 'shop', 'buy', 'drop', 'pickup']],
+    ['🌱', 'Animals', [
+        'zoo', 'hunt', 'sell', 'sacrifice', 'battle', 'inv', 'equip', 'autohunt', 'dex', 'lootbox', 'crate', 'floot',
+        'team', 'teams', 'weapon', 'rename', 'dismantle', 'boss', 'bosscrate', 'gem', 'pets', 'battlesetting'
+    ]],
+    ['🎲', 'Gambling', ['slots', 'coinflip', 'lottery', 'blackjack', 'snail', 'mines', 'highlow', 'roulette', 'race', 'prace', 'ice']],
+    ['🎭', 'Social', ['marry', 'divorce', 'pray', 'profile', 'level']]
+];
+// Aksi (hug, pat, ...) dipakai dengan prefix teks "soza", bukan prefix ekonomi.
+const FALLBACK_ACTIONS = ['hug', 'kiss', 'pat', 'cuddle', 'slap', 'bite', 'poke', 'lick', 'tickle', 'punch', 'highfive', 'handhold', 'bully', 'boop'];
+function actionNames() {
+    try { return Object.keys(require('../../commands/media/gifs2').interactions); } catch { return FALLBACK_ACTIONS; }
+}
+const codes = (names) => names.map((n) => `\`${n}\``).join(' ');
+
+function commandList(p) {
+    const lines = [
+        'Here is the list of commands!',
+        `For more info on profile, use \`${p}help profile\``,
+        ''
+    ];
+    for (const [emoji, title, names] of CATEGORIES) lines.push(`### ${emoji} ${title}`, codes(names));
+    lines.push('### 🤗 Actions', codes(actionNames()), '-# Actions use the `soza` prefix, e.g. `soza hug @user`');
+    return lines.join('\n');
+}
+
+// "shelp" menampilkan daftar command; "shelp profile" menampilkan bantuan profile. "shelp <lainnya>" tidak membalas.
 module.exports = {
     name: 'help',
     aliases: [],
     alwaysOn: true,
-    ignore: (args) => !Object.hasOwn(HELP, args[0]?.toLowerCase() ?? ""),
-    async execute(message, args) {
+    ignore: (args) => args.length > 0 && !Object.hasOwn(HELP, args[0].toLowerCase()),
+    commandList,
+    async execute(message, args, client) {
+        if (!args.length) {
+            return message.channel.send({
+                embeds: [{
+                    author: { name: 'Command List', icon_url: client?.user?.displayAvatarURL?.({ extension: 'png', size: 64 }) },
+                    description: commandList(cfg.PREFIX),
+                    color: 0x7ab8f5
+                }],
+                allowedMentions: { parse: [] }
+            });
+        }
         const text = HELP[args[0].toLowerCase()](cfg.PREFIX);
         return message.channel.send({ content: text, allowedMentions: { parse: [] } });
     }
