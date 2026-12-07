@@ -3,7 +3,7 @@ const { getInteractionGif } = require('../utils/gifPool');
 
 // Prefix teks untuk semua aksi /gif-interactions, contoh:
 //   soza hug @user   |   soza pat <reply ke pesan>   |   soza hug (tanpa target = ke diri sendiri)
-const PREFIXES = ['soza'];
+const PREFIXES = ['soza', 's'];
 const SLASH_COMMAND_NAME = 'gif-interactions';
 
 const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
