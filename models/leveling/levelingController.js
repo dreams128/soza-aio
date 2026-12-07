@@ -119,6 +119,9 @@ class LevelingController {
                 user.level = newLevel;
                 await this.handleLevelUp(user, message, guildConfig, client);
             }
+            else {
+                await this.syncLevelRoles(message.member, user, guildConfig);
+            }
 
             // Check achievements
             await this.checkAchievements(user, guildConfig);
@@ -451,32 +454,47 @@ class LevelingController {
     }
 
     async assignLevelRoles(user, messageContext, guildConfig) {
+        return this.syncLevelRoles(messageContext.member, user, guildConfig, { throttle: false });
+    }
+
+    /**
+     * Gives the member every level role they have reached (level <= current level), not only the one
+     * for the exact level. "add" roles stack; "replace" roles keep only the highest one reached.
+     * Also fixes members who passed a level before the role was configured or who skipped levels.
+     */
+    async syncLevelRoles(member, user, guildConfig, { throttle = true } = {}) {
         try {
-            if (!messageContext.member) return;
+            if (!member || !guildConfig?.levelRoles?.length) return;
 
-            const applicableRoles = guildConfig.levelRoles.filter(lr => lr.level === user.level);
-
-            for (const levelRole of applicableRoles) {
-                const role = messageContext.guild.roles.cache.get(levelRole.roleId);
-                if (!role) continue;
-
-                if (levelRole.action === 'replace') {
-                    // Remove previous level roles
-                    const previousRoles = guildConfig.levelRoles
-                        .filter(lr => lr.level < user.level && lr.action === 'replace')
-                        .map(lr => lr.roleId);
-
-                    for (const prevRoleId of previousRoles) {
-                        if (messageContext.member.roles.cache.has(prevRoleId)) {
-                            await messageContext.member.roles.remove(prevRoleId);
-                        }
-                    }
-                }
-
-                if (!messageContext.member.roles.cache.has(levelRole.roleId)) {
-                    await messageContext.member.roles.add(role);
-                }
+            // On normal messages do the check at most once every 10 minutes per member
+            if (throttle) {
+                if (!this.roleSyncAt) this.roleSyncAt = new Map();
+                const key = `${member.guild.id}_${member.id}`;
+                if (Date.now() - (this.roleSyncAt.get(key) || 0) < 10 * 60 * 1000) return;
+                this.roleSyncAt.set(key, Date.now());
             }
+
+            const reached = guildConfig.levelRoles.filter(lr => lr.level <= user.level);
+            const wanted = new Set(reached.filter(lr => lr.action !== 'replace').map(lr => lr.roleId));
+            const toRemove = [];
+
+            // "replace" roles: only the highest reached one stays
+            const replaceRoles = guildConfig.levelRoles.filter(lr => lr.action === 'replace');
+            const topReplace = reached.filter(lr => lr.action === 'replace').sort((x, y) => y.level - x.level)[0];
+            if (topReplace) wanted.add(topReplace.roleId);
+            for (const lr of replaceRoles) {
+                if (topReplace && lr.roleId !== topReplace.roleId && member.roles.cache.has(lr.roleId)) toRemove.push(lr.roleId);
+            }
+
+            const toAdd = [];
+            for (const roleId of wanted) {
+                if (member.roles.cache.has(roleId)) continue;
+                const role = member.guild.roles.cache.get(roleId);
+                if (role && role.editable) toAdd.push(role);
+            }
+
+            if (toRemove.length) await member.roles.remove(toRemove, 'Level role replaced by a higher level role');
+            if (toAdd.length) await member.roles.add(toAdd, `Level roles for level ${user.level}`);
         } catch (error) {
             console.error('Error assigning level roles:', error);
         }
