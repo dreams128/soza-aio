@@ -6,34 +6,38 @@ module.exports = (client) => {
             const guildId = member.guild.id;
             const settings = await Autorole.findOne({ serverId: guildId });
 
-         
             if (!settings || settings.status !== true) {
                 return;
             }
 
-         
-            const role = member.guild.roles.cache.get(settings.roleId);
+            const botHighest = member.guild.members.me.roles.highest.position;
+            const roles = [];
 
-            if (!role) {
-                console.error(`Autorole: Role with ID ${settings.roleId} not found in guild ${member.guild.name} (${guildId})`);
-                return;
+            for (const roleId of settings.allRoleIds()) {
+                const role = member.guild.roles.cache.get(roleId);
+
+                if (!role) {
+                    console.error(`Autorole: Role with ID ${roleId} not found in guild ${member.guild.name} (${guildId})`);
+                    continue;
+                }
+
+                if (role.position >= botHighest) {
+                    console.error(`Autorole: Cannot assign role ${role.name} in guild ${member.guild.name} - role hierarchy issue`);
+                    continue;
+                }
+
+                if (!role.editable) {
+                    console.error(`Autorole: Role ${role.name} in guild ${member.guild.name} is not editable by the bot`);
+                    continue;
+                }
+
+                roles.push(role);
             }
 
-          
-            if (role.position >= member.guild.members.me.roles.highest.position) {
-                console.error(`Autorole: Cannot assign role ${role.name} in guild ${member.guild.name} - role hierarchy issue`);
-                return;
-            }
+            if (!roles.length) return;
 
-            
-            if (!role.editable) {
-                console.error(`Autorole: Role ${role.name} in guild ${member.guild.name} is not editable by the bot`);
-                return;
-            }
-
- 
-            await member.roles.add(role, 'Auto-role assignment');
-            //console.log(`Autorole: Successfully assigned role ${role.name} to ${member.user.tag} in ${member.guild.name}`);
+            // All roles at once; roles that cannot be given are skipped above, the rest are still assigned
+            await member.roles.add(roles, 'Auto-role assignment');
 
         } catch (error) {
             //console.error(`Autorole: Failed to assign role to user ${member.user.tag} in guild ${member.guild.name}:`, error);
