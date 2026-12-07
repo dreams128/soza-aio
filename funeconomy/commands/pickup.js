@@ -9,7 +9,7 @@ module.exports = {
     async execute(message) {
         const userId = message.author.id;
         const name = displayName(message);
-        if (!acquireGambleLock(userId)) return;
+        if (!acquireGambleLock(userId, 'pickup')) return;
 
         try {
             const drops = await Drop.find({ channelId: message.channel.id }).limit(200).lean();
@@ -34,7 +34,7 @@ module.exports = {
 
             return send(message, `${cfg.EMOJI.PICKUP} | **${name}** picked up ${cfg.CASH_EMOJI} **${fmt(total)}** ${cfg.CASH_NAME}!`);
         } finally {
-            releaseGambleLock(userId);
+            releaseGambleLock(userId, 'pickup');
         }
     }
 };

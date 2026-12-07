@@ -13,7 +13,7 @@ module.exports = {
         if (args.length !== 1 || !isAmountToken(args[0])) {
             return send(message, errorLine(name, `wrong arguments! Usage: \`${cfg.PREFIX}drop <amount|all>\``));
         }
-        if (!acquireGambleLock(userId)) return;
+        if (!acquireGambleLock(userId, 'drop')) return;
 
         try {
             const balance = await Economy.getCash(userId);
@@ -37,7 +37,7 @@ module.exports = {
                 `${cfg.EMOJI.DROP} | **${name}** dropped ${cfg.CASH_EMOJI} **${fmt(amount)}** ${cfg.CASH_NAME}! ` +
                 `Type \`${cfg.PREFIX}pickup\` to grab it!`);
         } finally {
-            releaseGambleLock(userId);
+            releaseGambleLock(userId, 'drop');
         }
     }
 };

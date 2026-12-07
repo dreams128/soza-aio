@@ -8,7 +8,7 @@ const {
     acquireGambleLock, releaseGambleLock, onCooldown
 } = require('../utils');
 
-const COLORS = { spinning: 0x7ab8f5, win: 0x00ff00, lose: 0xff0000 };
+const COLORS = { spinning: 0x7ab8f5, win: 0x2ee820, lose: 0xe74c3c };
 const TARGET_LABELS = {
     red: 'Red', black: 'Black', green: 'Green', odd: 'Odd', even: 'Even', low: 'Low (1-18)', high: 'High (19-36)'
 };
@@ -57,7 +57,7 @@ module.exports = {
         const userId = message.author.id;
         const name = displayName(message);
 
-        if (!acquireGambleLock(userId)) return;
+        if (!acquireGambleLock(userId, 'roulette')) return;
         try {
             // Urutan bebas: "srl 5000 black" / "srl black 5000" / "srl all 17".
             // Angka pertama = jumlah taruhan, angka kedua = nomor tebakan.
@@ -112,7 +112,7 @@ module.exports = {
             await sent.edit({ embeds: [final] })
                 .catch(() => message.channel.send({ embeds: [final], allowedMentions: { parse: [] } }).catch(() => {}));
         } finally {
-            releaseGambleLock(userId);
+            releaseGambleLock(userId, 'roulette');
         }
     }
 };

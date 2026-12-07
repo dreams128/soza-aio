@@ -85,7 +85,7 @@ module.exports = {
 
         if (this.ignore(args)) return;
 
-        if (!acquireGambleLock(userId)) return;
+        if (!acquireGambleLock(userId, 'slots')) return;
         try {
             const balance = await Economy.getBetBalance(userId);
             const bet = args.length === 0 ? cfg.MIN_BET : parseAmount(args[0], balance, cfg.MAX_BET);
@@ -134,7 +134,7 @@ module.exports = {
                 }
             });
         } finally {
-            releaseGambleLock(userId);
+            releaseGambleLock(userId, 'slots');
         }
     }
 };

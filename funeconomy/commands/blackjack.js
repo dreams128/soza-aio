@@ -34,7 +34,7 @@ module.exports = {
         if (!canEmbed(message)) {
             return send(message, errorLine(name, 'I need the **Embed Links** permission in this channel to play blackjack!'));
         }
-        if (!acquireGambleLock(userId)) return;
+        if (!acquireGambleLock(userId, 'blackjack')) return;
 
         try {
             await bj.ensureLoaded(client);
@@ -105,7 +105,7 @@ module.exports = {
 
             return sendGame(message, game, client);
         } finally {
-            releaseGambleLock(userId);
+            releaseGambleLock(userId, 'blackjack');
         }
     }
 };

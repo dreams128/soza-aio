@@ -17,7 +17,7 @@ module.exports = {
         const userId = message.author.id;
         const name = displayName(message);
 
-        if (!acquireGambleLock(userId)) return;
+        if (!acquireGambleLock(userId, 'cf')) return;
         try {
             // Argumen boleh urutan apa saja: "scf 100 h" / "scf h 100" / "scf all"
             let side = null;
@@ -75,7 +75,7 @@ module.exports = {
             await sent.edit({ content: finalText, allowedMentions: { parse: [] } })
                 .catch(() => send(message, finalText).catch(() => {}));
         } finally {
-            releaseGambleLock(userId);
+            releaseGambleLock(userId, 'cf');
         }
     }
 };

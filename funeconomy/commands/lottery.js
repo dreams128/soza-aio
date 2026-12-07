@@ -79,7 +79,7 @@ module.exports = {
             return send(message, errorLine(name, `wrong arguments! Usage: \`${cfg.PREFIX}lottery [amount|all]\``));
         }
         if (onCooldown(message, 'lottery')) return;
-        if (!acquireGambleLock(userId)) return;
+        if (!acquireGambleLock(userId, 'lottery')) return;
 
         try {
             await lottery.settleDue(client).catch((e) => console.error('[FUNECONOMY] Lottery settle failed:', e));
@@ -129,7 +129,7 @@ module.exports = {
             const updated = await lottery.getStatus(day, userId);
             return sendEmbed(message, embedFor(plainName, updated, bet));
         } finally {
-            releaseGambleLock(userId);
+            releaseGambleLock(userId, 'lottery');
         }
     }
 };
