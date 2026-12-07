@@ -48,7 +48,7 @@ module.exports = {
                         .setRequired(false))
                 .addStringOption(option =>
                     option.setName('author_name')
-                        .setDescription('Author name (use {username} placeholder)')
+                        .setDescription('Author name ({username}); type none to remove the author line')
                         .setRequired(false))
                 .addStringOption(option =>
                     option.setName('author_url')
@@ -290,7 +290,7 @@ module.exports = {
                 if (title) updateData['channelEmbed.title'] = title;
                 if (description) updateData['channelEmbed.description'] = description;
                 if (color) updateData['channelEmbed.color'] = color;
-                if (authorName) updateData['channelEmbed.author.name'] = authorName;
+                if (authorName) updateData['channelEmbed.author.name'] = authorName.trim().toLowerCase() === 'none' ? '' : authorName; // "none" removes the author line
                 if (authorUrl) updateData['channelEmbed.author.url'] = authorUrl;
                 if (footerText) updateData['channelEmbed.footer.text'] = footerText;
                 if (footerUrl) updateData['channelEmbed.footer.iconURL'] = footerUrl;
