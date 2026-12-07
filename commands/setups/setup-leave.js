@@ -40,7 +40,7 @@ module.exports = {
                         .setRequired(false))
                 .addStringOption(option =>
                     option.setName('description')
-                        .setDescription('Embed description (use placeholders: {member}, {membercount})')
+                        .setDescription('Embed description (use placeholders: {member}, {membercount}, {server}; type \\n for a new line)')
                         .setRequired(false))
                 .addStringOption(option =>
                     option.setName('color')
@@ -90,7 +90,7 @@ module.exports = {
                         .setRequired(false))
                 .addStringOption(option =>
                     option.setName('description')
-                        .setDescription('Embed description (use placeholders: {username}, {servername})')
+                        .setDescription('Embed description (use placeholders: {username}, {servername}, {server}; type \\n for a new line)')
                         .setRequired(false))
                 .addStringOption(option =>
                     option.setName('color')
