@@ -53,10 +53,16 @@ const MODES = {
         sponsoring: 'opened a paid race!', expiredTitle: "'s paid race expired.", cancelTitle: "'s paid race was cancelled.", full: 'The track is full!',
         enough: 'The race starts', empty: '*No racers yet.*',
         done: 'The race is over!'
+    },
+    paidice: {
+        icon: '💰', command: 'pice', joinLabel: 'Join', joinEmoji: '⛄',
+        sponsoring: 'opened a paid Thin Ice!', expiredTitle: "'s paid Thin Ice expired.", cancelTitle: "'s paid Thin Ice was cancelled.", full: 'The ice is full!',
+        enough: 'The ice cracks', empty: '*No one is on the ice yet.*',
+        done: 'The ice has settled!'
     }
 };
 const modeOf = (race) => MODES[race.mode] || MODES.ice;
-const isPaid = (race) => race.mode === 'paid';
+const isPaid = (race) => race.mode === 'paid' || race.mode === 'paidice';
 const isRace = (race) => race.mode === 'race' || race.mode === 'paid'; // memakai animasi balapan
 const potOf = (race) => (isPaid(race) ? race.entryFee * race.players.length : race.prize);
 const hostWord = (race) => (isPaid(race) ? 'host' : 'sponsor');
@@ -443,22 +449,11 @@ async function expireStaleRaces(client) {
 
 /* ---------- tombol Join ---------- */
 
-// Setelah deferUpdate (Join/Leave) balasan pribadi harus lewat followUp
-const ephemeral = (interaction, content) => (interaction.deferred || interaction.replied
-    ? interaction.followUp({ content, flags: MessageFlags.Ephemeral })
-    : interaction.reply({ content, flags: MessageFlags.Ephemeral }));
-const updateMessage = (interaction, payload) => (interaction.deferred ? interaction.editReply(payload) : interaction.update(payload));
+const ephemeral = (interaction, content) => interaction.reply({ content, flags: MessageFlags.Ephemeral });
 
 async function handleButton(interaction) {
     const [, action, raceId] = interaction.customId.split(':');
     if (!['join', 'start', 'cancel', 'leave'].includes(action) || !raceId) return;
-
-    // Join/Leave butuh beberapa query database. Discord hanya memberi waktu 3 detik untuk membalas tombol,
-    // jadi dibalas dulu (deferUpdate) lalu pesan lobby diedit setelah selesai. Kalau sudah kedaluwarsa, berhenti
-    // sebelum ada yang dibayar.
-    if (action === 'join' || action === 'leave') {
-        try { await interaction.deferUpdate(); } catch { return; }
-    }
 
     let race = null;
     try {
@@ -522,7 +517,7 @@ async function handleButton(interaction) {
         }
     }
 
-    await updateMessage(interaction, options(lobbyPayload(interaction.client, updated)));
+    await interaction.update(options(lobbyPayload(interaction.client, updated)));
     if (updated.players.length >= MAX_PLAYERS) {
         processRace(interaction.client, updated._id).catch((error) => console.error('[FUNECONOMY] Race start failed:', error));
     }
@@ -559,7 +554,7 @@ async function handleLeave(interaction, race) {
             schedule(interaction.client, updated);
         }
     }
-    await updateMessage(interaction, options(lobbyPayload(interaction.client, updated)));
+    await interaction.update(options(lobbyPayload(interaction.client, updated)));
 }
 
 /** Tombol Start / Cancel: hanya sponsor. */
@@ -602,14 +597,15 @@ const FREE_ALL_LIMIT = 5_000_000_000; // batas "all" untuk srace dan sice
 
 async function resolveAmount(token, balance, channelId, mode) {
     // srace/sice: "all" dibatasi 5b, tapi nominal yang ditulis sendiri (mis. 6b) tetap boleh lebih besar.
-    if (mode !== 'paid') {
+    if (mode !== 'paid' && mode !== 'paidice') {
         if (String(token).toLowerCase() === 'all') return { value: Math.min(balance, FREE_ALL_LIMIT) };
         return { value: parsePrize(token, balance) };
     }
 
     let limit = 0;
     try {
-        limit = await require('../models/funeconomy/channelSettings').getRaceLimit(channelId);
+        const settings = require('../models/funeconomy/channelSettings');
+        limit = mode === 'paidice' ? await settings.getIceLimit(channelId) : await settings.getRaceLimit(channelId);
     } catch (error) {
         console.warn(`[FUNECONOMY] Could not read race limit: ${error.message}`);
     }
@@ -628,11 +624,11 @@ const argTokens = (args) => args.join(' ')
     .trim().split(/\s+/).filter(Boolean);
 
 /** Lomba berbayar: host menentukan biaya masuk; host otomatis ikut (nomor 1) dan membayar juga. */
-async function startPaid(message, args, client) {
+async function startPaid(message, args, client, mode = 'paid') {
     if (!(await ensureRegistered(message, client))) return;
     const hostId = message.author.id;
     const name = displayName(message);
-    const usage = errorLine(name, `use \`${cfg.PREFIX}${MODES.paid.command} <entry fee> [winners 1-${MAX_WINNERS}]\`, for example \`${cfg.PREFIX}${MODES.paid.command} 1m 3\`.`);
+    const usage = errorLine(name, `use \`${cfg.PREFIX}${MODES[mode].command} <entry fee> [winners 1-${MAX_WINNERS}]\`, for example \`${cfg.PREFIX}${MODES[mode].command} 1m 3\`.`);
 
     const tokens = argTokens(args);
     if (!tokens.length || tokens.length > 2) return send(message, usage);
@@ -642,7 +638,7 @@ async function startPaid(message, args, client) {
     }
 
     const balance = await Economy.getBetBalance(hostId);
-    const resolved = await resolveAmount(tokens[0], balance, message.channel.id, 'paid');
+    const resolved = await resolveAmount(tokens[0], balance, message.channel.id, mode);
     const fee = resolved.value;
     if (fee === null) return send(message, usage);
     if (resolved.error) return sendTemporaryError(message, errorLine(name, resolved.error), 5000);
@@ -653,11 +649,11 @@ async function startPaid(message, args, client) {
 
     let race = null;
     try {
-        const elsewhere = await activeElsewhere(hostId, 'paid');
-        if (elsewhere) return sendTemporaryError(message, errorLine(name, `you're already in a paid race in <#${elsewhere.channelId}>!`));
+        const elsewhere = await activeElsewhere(hostId, mode);
+        if (elsewhere) return sendTemporaryError(message, errorLine(name, `you're already in ${BUSY_NAME[mode]} in <#${elsewhere.channelId}>!`));
 
         race = (await Race.create({
-            hostId, mode: 'paid', guildId: message.guild.id, channelId: message.channel.id, prize: fee, entryFee: fee, top,
+            hostId, mode, guildId: message.guild.id, channelId: message.channel.id, prize: fee, entryFee: fee, top,
             players: [hostId], status: 'pending', expiresAt: new Date(Date.now() + LOBBY_MS)
         })).toObject();
 
@@ -694,7 +690,7 @@ async function startPaid(message, args, client) {
 }
 
 async function startGame(message, args, client, mode) {
-    if (mode === 'paid') return startPaid(message, args, client);
+    if (mode === 'paid' || mode === 'paidice') return startPaid(message, args, client, mode);
     if (!message.guild) return send(message, errorLine(displayName(message), 'this game can only be started in a server!'));
     if (!(await ensureRegistered(message, client))) return;
 
@@ -772,7 +768,7 @@ async function activeElsewhere(userId, mode, exceptId = null) {
         || (await Race.findOne({ ...base, hostId: userId }).select('channelId').lean());
 }
 
-const BUSY_NAME = { ice: 'a Thin Ice game', race: 'a race', paid: 'a paid race' };
+const BUSY_NAME = { ice: 'a Thin Ice game', race: 'a race', paid: 'a paid race', paidice: 'a paid Thin Ice game' };
 const starting = new Set(); // "channelId:mode" yang sedang membuat game (mencegah dua command bersamaan lolos)
 
 /**

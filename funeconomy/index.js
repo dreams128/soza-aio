@@ -19,7 +19,18 @@ for (const file of fs.readdirSync(commandsPath).filter((f) => f.endsWith('.js'))
 
 const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 // "<prefix><command>" lalu (opsional) spasi + argumen. Contoh: scash, scf 100 h, ss all
-const MATCHER = new RegExp(`^${escapeRegex(cfg.PREFIX)}([a-z]+)(?:\\s+([\\s\\S]*))?$`, 'i');
+// Boleh juga angka menempel di nama command (srace3 all, spice3 all): hanya untuk command bertanda numberSuffix.
+const MATCHER = new RegExp(`^${escapeRegex(cfg.PREFIX)}([a-z]+)(\\d+)?(?:\\s+([\\s\\S]*))?$`, 'i');
+
+/** Pecah hasil MATCHER jadi { command, args }. "srace3 all" -> args ['all', '3'], sama dengan "srace all 3". */
+function parseMatch(match) {
+    const command = commands.get(match[1].toLowerCase());
+    if (!command) return null;
+    if (match[2] && !command.numberSuffix) return null;
+    const args = (match[3] || '').trim().split(/\s+/).filter(Boolean);
+    if (match[2]) args.push(match[2]);
+    return { command, args };
+}
 
 /**
  * Cocokkan pesan dengan command fun economy. Return { command, args } atau null.
@@ -28,11 +39,10 @@ const MATCHER = new RegExp(`^${escapeRegex(cfg.PREFIX)}([a-z]+)(?:\\s+([\\s\\S]*
 function matchCommand(content) {
     const match = MATCHER.exec(String(content).trim());
     if (!match) return null;
-    const command = commands.get(match[1].toLowerCase());
-    if (!command) return null;
-    const args = (match[2] || '').trim().split(/\s+/).filter(Boolean);
-    if (command.ignore?.(args)) return null;
-    return { command, args };
+    const parsed = parseMatch(match);
+    if (!parsed) return null;
+    if (parsed.command.ignore?.(parsed.args)) return null;
+    return parsed;
 }
 
 /** Return true kalau pesan adalah command fun economy (dan sudah ditangani). */
@@ -42,8 +52,9 @@ async function handleFunEconomy(message, client) {
     const match = MATCHER.exec(message.content.trim());
     if (!match) return false;
 
-    const command = commands.get(match[1].toLowerCase());
-    if (!command) return false;
+    const parsed = parseMatch(match);
+    if (!parsed) return false;
+    const { command, args } = parsed;
 
     // Jangan proses (dan jangan potong saldo) kalau bot tidak bisa membalas di channel ini
     const me = message.guild.members.me || await message.guild.members.fetchMe().catch(() => null);
@@ -51,8 +62,6 @@ async function handleFunEconomy(message, client) {
     if (!permissions?.has([PermissionsBitField.Flags.ViewChannel, PermissionsBitField.Flags.SendMessages])) {
         return false;
     }
-
-    const args = (match[2] || '').trim().split(/\s+/).filter(Boolean);
 
     // Command yang sengaja diabaikan (mis. "ss" tanpa angka = "screenshot") tidak menampilkan Register.
     if (command.ignore?.(args)) return false;
@@ -83,4 +92,4 @@ async function handleFunEconomy(message, client) {
     return true;
 }
 
-module.exports = { handleFunEconomy, matchCommand, commands };
+module.exports = { handleFunEconomy, matchCommand, commands, parseMatch, MATCHER };
