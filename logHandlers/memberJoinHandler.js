@@ -376,7 +376,7 @@ async function handleWelcomeChannel(member, welcomeSettings) {
         // Handle image/attachment
         let attachment = null;
         let messageOptions = {
-            content: `Hey ${member}!`,
+            content: `${member} **Has Joined!**`,
             embeds: [welcomeEmbed]
         };
 
