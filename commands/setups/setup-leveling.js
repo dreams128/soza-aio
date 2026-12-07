@@ -107,6 +107,13 @@ module.exports = {
                             option.setName('afk_xp')
                                 .setDescription('Award XP in AFK channel')))
                 .addSubcommand(sub =>
+                    sub.setName('levelup')
+                        .setDescription('Turn level up messages on or off (XP and roles keep working)')
+                        .addBooleanOption(option =>
+                            option.setName('enabled')
+                                .setDescription('Send level up messages')
+                                .setRequired(true)))
+                .addSubcommand(sub =>
                     sub.setName('restrictions')
                         .setDescription('Set channel and role restrictions')
                         .addStringOption(option =>
@@ -652,6 +659,25 @@ module.exports = {
                 await interaction.editReply({ 
                     components: [voiceContainer],
                     flags: MessageFlags.IsComponentsV2 
+                });
+                break;
+            }
+
+            case 'levelup': {
+                const enabled = interaction.options.getBoolean('enabled');
+                config.settings.levelUpMessageEnabled = enabled;
+                await config.save();
+
+                const levelupContainer = new ContainerBuilder()
+                    .setAccentColor(enabled ? 0x2ECC71 : 0xE74C3C)
+                    .addTextDisplayComponents(
+                        new TextDisplayBuilder()
+                            .setContent(`# 🎉 Level Up Messages ${enabled ? 'Enabled' : 'Disabled'}\n${enabled ? 'The bot will send a message when someone levels up.' : 'The bot will no longer send level up messages. XP and level roles still work.'}`)
+                    );
+
+                await interaction.editReply({
+                    components: [levelupContainer],
+                    flags: MessageFlags.IsComponentsV2
                 });
                 break;
             }
