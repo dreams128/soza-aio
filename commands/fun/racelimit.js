@@ -14,10 +14,15 @@ module.exports = {
     // Izin dicek di handler (Administrator atau pemilik bot), bukan lewat default permission Discord.
     data: new SlashCommandBuilder()
         .setName('racelimit')
-        .setDescription('Set the paid race (spr) entry fee limit for a channel (admin or bot owner only)')
+        .setDescription('Set the paid race (spr) or paid Thin Ice (spice) entry fee limit (admin or bot owner only)')
         .addStringOption(option => option
             .setName('amount')
             .setDescription('Limit, e.g. 500m or 1b. Use "default" to go back to 500m. Leave empty to see the current one')
+            .setRequired(false))
+        .addStringOption(option => option
+            .setName('game')
+            .setDescription('Which game: paid race (spr) or paid Thin Ice (spice). Default: paid race')
+            .addChoices({ name: 'Paid race (spr)', value: 'race' }, { name: 'Paid Thin Ice (spice)', value: 'ice' })
             .setRequired(false))
         .addChannelOption(option => option
             .setName('channel')
@@ -32,29 +37,34 @@ module.exports = {
 
         const channel = interaction.options.getChannel('channel') || interaction.channel;
         const raw = interaction.options.getString('amount')?.trim();
+        const ice = interaction.options.getString('game') === 'ice';
+        const label = ice ? 'Paid Thin Ice' : 'Paid race';
+        const cmd = ice ? 'spice' : 'spr';
+        const getLimit = ice ? channelSettings.getIceLimit : channelSettings.getRaceLimit;
+        const setLimit = ice ? channelSettings.setIceLimit : channelSettings.setRaceLimit;
 
         try {
             if (!raw) {
-                const current = await channelSettings.getRaceLimit(channel.id);
+                const current = await getLimit(channel.id);
                 return reply(current > 0
-                    ? `Paid race limit for <#${channel.id}>: **${money(current)}**.`
-                    : `<#${channel.id}> uses the default paid race limit: **${money(DEFAULT_PAID_LIMIT)}**.`);
+                    ? `${label} limit for <#${channel.id}>: **${money(current)}**.`
+                    : `<#${channel.id}> uses the default ${label.toLowerCase()} limit: **${money(DEFAULT_PAID_LIMIT)}**.`);
             }
 
             if (['default', 'reset', 'off', 'none', '0'].includes(raw.toLowerCase())) {
-                await channelSettings.setRaceLimit(channel.id, interaction.guild.id, 0);
-                return reply(`Paid race limit for <#${channel.id}> is back to the default: **${money(DEFAULT_PAID_LIMIT)}**.`);
+                await setLimit(channel.id, interaction.guild.id, 0);
+                return reply(`${label} limit for <#${channel.id}> is back to the default: **${money(DEFAULT_PAID_LIMIT)}**.`);
             }
 
             const amount = parsePrize(raw, 0);
             if (amount === null || amount < MIN_PRIZE || amount > MAX_LIMIT) {
                 return reply(`Enter an amount between **${money(MIN_PRIZE)}** and **${money(MAX_LIMIT)}**, like \`500m\` or \`1b\`.`);
             }
-            await channelSettings.setRaceLimit(channel.id, interaction.guild.id, amount);
-            return reply(`Paid race limit for <#${channel.id}> is now **${money(amount)}**.\n`
-                + `• \`spr all\` uses your balance, up to this amount.\n`
-                + `• \`spr\` entry fees can't be higher than this.\n`
-                + `• \`srace\` and \`sice\` are not affected.`);
+            await setLimit(channel.id, interaction.guild.id, amount);
+            return reply(`${label} limit for <#${channel.id}> is now **${money(amount)}**.\n`
+                + `• \`${cmd} all\` uses your balance, up to this amount.\n`
+                + `• \`${cmd}\` entry fees can't be higher than this.\n`
+                + `• The other games (\`srace\`, \`sice\`, and the ${ice ? 'paid race' : 'paid Thin Ice'}) are not affected.`);
         } catch (error) {
             console.error('[FUNECONOMY] Race limit update failed:', error);
             return reply('The race limit could not be saved. Please try again later.');
