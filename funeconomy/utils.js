@@ -124,14 +124,18 @@ function onCooldown(message, game) {
     return true;
 }
 
-// Satu taruhan per user pada satu waktu (mencegah spam saat animasi berjalan).
+// Satu taruhan per user PER GAME pada satu waktu (mencegah spam game yang sama saat animasi berjalan).
+// Game berbeda boleh jalan bersamaan, seperti OwO (mis. ss lalu scf langsung, tanpa menunggu animasi slots selesai).
+// Tanpa `scope`, kuncinya per user saja (dipakai game bertombol yang sedang memproses satu aksi).
 const gambleLocks = new Set();
-const acquireGambleLock = (userId) => {
-    if (gambleLocks.has(userId)) return false;
-    gambleLocks.add(userId);
+const lockKey = (userId, scope) => (scope ? `${scope}:${userId}` : userId);
+const acquireGambleLock = (userId, scope) => {
+    const key = lockKey(userId, scope);
+    if (gambleLocks.has(key)) return false;
+    gambleLocks.add(key);
     return true;
 };
-const releaseGambleLock = (userId) => gambleLocks.delete(userId);
+const releaseGambleLock = (userId, scope) => gambleLocks.delete(lockKey(userId, scope));
 
 module.exports = {
     fmt, displayName, sleep, animateSlotReels, isAmountToken, parseAmount, formatDuration,
