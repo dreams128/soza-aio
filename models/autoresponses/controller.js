@@ -1,7 +1,7 @@
 const AutoResponder = require('./schema');
 
 // Keep original functions for slash command compatibility
-async function createOrUpdateAutoResponder(userId, guildId, trigger, textResponse, embedData, matchType, channels, status) {
+async function createOrUpdateAutoResponder(userId, guildId, trigger, textResponse, embedData, matchType, channels, status, delay = 0) {
     console.log(`[DEBUG] Saving AutoResponder: ${trigger} for Guild: ${guildId}`);
 
     const update = {
@@ -12,7 +12,8 @@ async function createOrUpdateAutoResponder(userId, guildId, trigger, textRespons
         embedData,
         matchType,
         channels,
-        status
+        status,
+        delay
     };
 
     await AutoResponder.updateOne({ guildId, trigger: trigger.toLowerCase() }, { $set: update }, { upsert: true });

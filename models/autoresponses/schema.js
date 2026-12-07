@@ -54,6 +54,9 @@ const autoResponderSchema = new mongoose.Schema({
     textResponse: { type: String, default: null },
     embedData: { type: embedSchema, default: null },
 
+    // Seconds to wait before replying (0 = reply right away)
+    delay: { type: Number, default: 0, min: 0, max: 300 },
+
     status: { type: Boolean, default: false }
 }, { timestamps: true });
 
