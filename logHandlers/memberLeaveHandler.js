@@ -27,6 +27,8 @@ function replacePlaceholders(text, member, guild, memberCount) {
     }
 
     return text
+        .replace(/\\n/g, '\n') // typing \n in a slash command option makes a new line
+        .replace(/{server}/g, guild.name)
         .replace(/{member}/g, `<@${member.id}>`)
         .replace(/{username}/g, member.user.username)
         .replace(/{servername}/g, guild.name)

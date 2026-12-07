@@ -167,6 +167,8 @@ function getRandomImage(images) {
 function replacePlaceholders(text, data) {
     if (!text) return '';
     return text
+        .replace(/\\n/g, '\n') // typing \n in a slash command option makes a new line
+        .replace(/\{server\}/g, data.servername)
         .replace(/\{member\}/g, data.member)
         .replace(/\{username\}/g, data.username)
         .replace(/\{userid\}/g, data.userid)
