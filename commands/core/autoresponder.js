@@ -67,7 +67,13 @@ module.exports = {
                         .setRequired(true))
                 .addStringOption(option =>
                     option.setName('text_response')
-                        .setDescription('Non-embed response (optional).')
+                        .setDescription('Reply text. Use {user}, {username}, {emoji} (random emoji).')
+                        .setRequired(false))
+                .addIntegerOption(option =>
+                    option.setName('delay')
+                        .setDescription('Seconds to wait before replying (0-300, default 0).')
+                        .setMinValue(0)
+                        .setMaxValue(300)
                         .setRequired(false))
                 .addBooleanOption(option =>
                     option.setName('use_embed')
@@ -144,6 +150,7 @@ module.exports = {
                 const matchType = interaction.options.getString('match');
                 const channelInput = interaction.options.getString('channels');
                 const status = interaction.options.getBoolean('status');
+                const delay = interaction.options.getInteger('delay') || 0;
 
                 const channels = (channelInput === 'all')
                     ? ['all']
@@ -268,7 +275,7 @@ module.exports = {
                     };
                 }
 
-                await createOrUpdateAutoResponder(userId, guildId, trigger, textResponse, embedData, matchType, channels, status);
+                await createOrUpdateAutoResponder(userId, guildId, trigger, textResponse, embedData, matchType, channels, status, delay);
                 
                 const successContainer = new ContainerBuilder()
                     .setAccentColor(0x00FF00)
@@ -289,7 +296,8 @@ module.exports = {
                                         `**🎯 Match Type:** ${matchType}`,
                                         `**📺 Channels:** ${channels.join(', ')}`,
                                         `**⚡ Status:** ${status ? '✅ Enabled' : '❌ Disabled'}`,
-                                        `**📝 Response Type:** ${useEmbed ? 'Embed' : 'Text'}`
+                                        `**📝 Response Type:** ${useEmbed ? 'Embed' : 'Text'}`,
+                                        `**⏱️ Delay:** ${delay > 0 ? `${delay}s` : 'None'}`
                                     ].join('\n'))
                             )
                             .setThumbnailAccessory(
