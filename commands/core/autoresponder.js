@@ -26,7 +26,7 @@ const {
     SeparatorSpacingSize,
     MessageFlags
 } = require('discord.js');
-const checkPermissions = require('../../utils/checkPermissions');
+const adminOrBotOwner = require('../../utils/adminOrBotOwner');
 const {
     createOrUpdateAutoResponder,
     deleteAutoResponder,
@@ -38,7 +38,6 @@ module.exports = {
     data: new SlashCommandBuilder()
         .setName('autoresponder')
         .setDescription('🤖 Manage AutoResponders.')
-        .setDefaultMemberPermissions(PermissionsBitField.Flags.ManageGuild)
 
         .addSubcommand(subcommand =>
             subcommand
@@ -136,8 +135,15 @@ module.exports = {
 
     async execute(interaction) {
         if (interaction.isCommand && interaction.isCommand()) {
-            if (!await checkPermissions(interaction)) return;
-            await interaction.deferReply();
+            // Allowed: server owner, members with the Administrator permission (also via roles) and the bot owner only
+            if (!adminOrBotOwner(interaction)) {
+                return interaction.reply({
+                    content: '❌ Only the server owner, members with the Administrator permission, and the bot owner can use this command.',
+                    flags: MessageFlags.Ephemeral
+                });
+            }
+            // Replies are only visible to the person who ran the command
+            await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
             const subcommand = interaction.options.getSubcommand();
             const userId = interaction.user.id;
