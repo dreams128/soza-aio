@@ -8,7 +8,7 @@ const raceSchema = new mongoose.Schema({
     channelId: { type: String, default: null },
     messageId: { type: String, default: null },
     // Jenis game: 'ice' (Thin Ice, sice) atau 'race' (balapan, srace), atau 'paid' (balapan berbayar, sprace).
-    mode: { type: String, enum: ['ice', 'race', 'paid'], default: 'ice' },
+    mode: { type: String, enum: ['ice', 'race', 'paid', 'paidice'], default: 'ice' },
     // Hanya mode 'paid': biaya masuk per pemain. Hadiah (prize) = entryFee x jumlah pemain, dikunci saat balapan dimulai.
     entryFee: { type: Number, default: 0 },
     prize: { type: Number, required: true, min: 1 },

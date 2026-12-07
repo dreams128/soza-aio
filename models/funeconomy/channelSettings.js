@@ -10,7 +10,9 @@ const schema = new mongoose.Schema({
     disabled: { type: [String], default: [] },
     allowed: { type: [String], default: [] },
     // Batas biaya masuk sprace per channel (0 = pakai bawaan 500 juta). Juga batas untuk `all` di sprace; srace/sice tidak terpengaruh.
-    raceLimit: { type: Number, default: 0 }
+    raceLimit: { type: Number, default: 0 },
+    // Sama seperti raceLimit, tapi untuk spice (Thin Ice berbayar).
+    iceLimit: { type: Number, default: 0 }
 }, { timestamps: true });
 
 const Model = mongoose.models.FunChannelSettings || mongoose.model('FunChannelSettings', schema);
@@ -23,7 +25,8 @@ const normalize = (doc) => ({
     allDisabled: Boolean(doc?.allDisabled),
     disabled: doc?.disabled || [],
     allowed: doc?.allowed || [],
-    raceLimit: Math.max(0, Math.floor(doc?.raceLimit || 0))
+    raceLimit: Math.max(0, Math.floor(doc?.raceLimit || 0)),
+    iceLimit: Math.max(0, Math.floor(doc?.iceLimit || 0))
 });
 
 async function get(channelId) {
@@ -85,4 +88,12 @@ async function getRaceLimit(channelId) {
 const setRaceLimit = (channelId, guildId, amount) =>
     update(channelId, guildId, { $set: { raceLimit: Math.max(0, Math.floor(amount || 0)) } });
 
-module.exports = { get, getRaceLimit, setRaceLimit, isBlocked, isDisabled, disableAll, enableAll, setCommand, _internals: { cache } };
+/** Batas spice (Thin Ice berbayar) untuk channel ini (0 = belum diatur, pakai bawaan). */
+async function getIceLimit(channelId) {
+    return (await get(channelId)).iceLimit;
+}
+
+const setIceLimit = (channelId, guildId, amount) =>
+    update(channelId, guildId, { $set: { iceLimit: Math.max(0, Math.floor(amount || 0)) } });
+
+module.exports = { get, getRaceLimit, setRaceLimit, getIceLimit, setIceLimit, isBlocked, isDisabled, disableAll, enableAll, setCommand, _internals: { cache } };
