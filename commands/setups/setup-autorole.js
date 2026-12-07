@@ -3,16 +3,20 @@ const Autorole = require('../../models/autorole/autorole'); // Import the schema
 const cmdIcons = require('../../UI/icons/commandicons');
 const checkPermissions = require('../../utils/checkPermissions');
 
+const roleList = (guild, ids) => ids.length
+    ? ids.map((id) => (guild.roles.cache.get(id) ? `${guild.roles.cache.get(id)}` : `\`${id}\` (Role not found)`)).join('\n')
+    : 'No roles';
+
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('setup-autorole')
-        .setDescription('Set or view the auto-role for a server')
+        .setDescription('Set or view the auto-roles for a server')
         .setDefaultMemberPermissions(PermissionsBitField.Flags.ManageChannels)
-        // Subcommand for setting the auto-role configuration
+        // Subcommand for adding a role to the auto-role list
         .addSubcommand(sub =>
             sub
                 .setName('set')
-                .setDescription('Configure the auto-role for the server')
+                .setDescription('Add a role to the auto-role list (new members get all of them)')
                 .addRoleOption(option =>
                     option.setName('role')
                         .setDescription('The role to be assigned to new members')
@@ -20,6 +24,16 @@ module.exports = {
                 .addBooleanOption(option =>
                     option.setName('status')
                         .setDescription('Enable or disable the auto-role')
+                        .setRequired(true))
+        )
+        // Subcommand for removing a role from the list
+        .addSubcommand(sub =>
+            sub
+                .setName('remove')
+                .setDescription('Remove a role from the auto-role list')
+                .addRoleOption(option =>
+                    option.setName('role')
+                        .setDescription('The role to remove from the list')
                         .setRequired(true))
         )
         // Subcommand for viewing the auto-role configuration
@@ -37,7 +51,7 @@ module.exports = {
             
             if (!await checkPermissions(interaction)) return;
 
-            if (subcommand === 'set') {
+            if (subcommand === 'set' || subcommand === 'remove') {
                 // Check if the user has permission to manage channels
                 if (!interaction.member.permissions.has(PermissionsBitField.Flags.ManageChannels)) {
                     const embed = new EmbedBuilder()
@@ -47,7 +61,6 @@ module.exports = {
                 }
 
                 const role = interaction.options.getRole('role');
-                const status = interaction.options.getBoolean('status');
 
                 // Retrieve the server owner ID
                 const serverOwnerId = guild.ownerId;
@@ -65,6 +78,29 @@ module.exports = {
                         });
                     }
 
+                    const current = storedConfig ? storedConfig.allRoleIds() : [];
+
+                    if (subcommand === 'remove') {
+                        if (!current.includes(role.id)) {
+                            return interaction.reply({ content: `${role} is not in the auto-role list.`, flags: 64, allowedMentions: { parse: [] } });
+                        }
+                        const left = current.filter((id) => id !== role.id);
+                        await Autorole.findOneAndUpdate(
+                            { serverId },
+                            { $set: { roleIds: left }, $unset: { roleId: 1 } },
+                            { new: true }
+                        );
+                        const embed = new EmbedBuilder()
+                            .setColor('#ff0000')
+                            .setTitle('Auto-Role Removed')
+                            .setDescription(`${role} was removed from the auto-role list.`)
+                            .addFields({ name: 'Roles now', value: roleList(guild, left) })
+                            .setTimestamp();
+                        return interaction.reply({ embeds: [embed], flags: 64, allowedMentions: { parse: [] } });
+                    }
+
+                    const status = interaction.options.getBoolean('status');
+
                     // Check if the role is valid and can be assigned by the bot
                     if (role.position >= guild.members.me.roles.highest.position) {
                         return interaction.reply({
@@ -73,14 +109,13 @@ module.exports = {
                         });
                     }
 
-                    // Update or create the autorole configuration
+                    // Add the role to the list (the old single role is kept and migrated into the list)
+                    const roleIds = [...new Set([...current, role.id])];
                     await Autorole.findOneAndUpdate(
                         { serverId },
                         {
-                            serverId,
-                            roleId: role.id,
-                            status,
-                            ownerId: serverOwnerId
+                            $set: { serverId, roleIds, status, ownerId: serverOwnerId },
+                            $unset: { roleId: 1 }
                         },
                         { upsert: true, new: true }
                     );
@@ -88,14 +123,14 @@ module.exports = {
                     const embed = new EmbedBuilder()
                         .setColor('#00ff00')
                         .setTitle('Auto-Role Updated')
-                        .setDescription(`Auto-role has been ${status ? 'enabled' : 'disabled'} for ${role}`)
+                        .setDescription(`Auto-role has been ${status ? 'enabled' : 'disabled'}. Added ${role} to the list.`)
                         .addFields(
-                            { name: 'Role', value: `${role}`, inline: true },
+                            { name: 'Roles', value: roleList(guild, roleIds), inline: true },
                             { name: 'Status', value: status ? 'Enabled' : 'Disabled', inline: true }
                         )
                         .setTimestamp();
 
-                    return interaction.reply({ embeds: [embed], flags: 64 });
+                    return interaction.reply({ embeds: [embed], flags: 64, allowedMentions: { parse: [] } });
 
                 } catch (error) {
                     console.error('Error updating autorole configuration:', error);
@@ -112,15 +147,12 @@ module.exports = {
                     
                     let embed;
                     if (configData) {
-                        const role = guild.roles.cache.get(configData.roleId);
-                        const roleDisplay = role ? `${role}` : `\`${configData.roleId}\` (Role not found)`;
-                        
                         embed = new EmbedBuilder()
                             .setColor('#3498db')
                             .setTitle('Auto-Role Configuration')
                             .addFields(
                                 { name: 'Status', value: configData.status ? '✅ Enabled' : '❌ Disabled', inline: true },
-                                { name: 'Role', value: roleDisplay, inline: true },
+                                { name: 'Roles', value: roleList(guild, configData.allRoleIds()), inline: true },
                                 { name: 'Owner', value: `<@${configData.ownerId}>`, inline: true }
                             )
                             .setTimestamp();
@@ -132,7 +164,7 @@ module.exports = {
                             .setTimestamp();
                     }
 
-                    return interaction.reply({ embeds: [embed], flags: 64 });
+                    return interaction.reply({ embeds: [embed], flags: 64, allowedMentions: { parse: [] } });
 
                 } catch (error) {
                     console.error('Error fetching autorole configuration:', error);
