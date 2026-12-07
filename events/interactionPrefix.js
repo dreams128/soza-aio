@@ -3,11 +3,12 @@ const { getInteractionGif } = require('../utils/gifPool');
 
 // Prefix teks untuk semua aksi /gif-interactions, contoh:
 //   soza hug @user   |   soza pat <reply ke pesan>   |   soza hug (tanpa target = ke diri sendiri)
-const PREFIXES = ['soza', 's'];
+// Prefix pendek "s" juga bisa, dengan atau tanpa spasi: shug @user  |  s hug @user
 const SLASH_COMMAND_NAME = 'gif-interactions';
 
 const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-const MATCHER = new RegExp(`^(?:${PREFIXES.map(escapeRegex).join('|')})\\s+([a-z]+)(?:\\s+([\\s\\S]*))?$`, 'i');
+// "soza hug" / "s hug" (spasi wajib untuk "soza", boleh tanpa spasi untuk "s": shug).
+const MATCHER = new RegExp(`^(?:soza\\s+|s\\s*)([a-z]+)(?:\\s+([\\s\\S]*))?$`, 'i');
 
 function verbFor(action) {
     if (action === 'handhold') return 'holds hands with';
@@ -50,6 +51,13 @@ module.exports = {
         const { interactions } = require('../commands/media/gifs2');
         if (!Object.prototype.hasOwnProperty.call(interactions, action)) return;
 
+        // Tanpa spasi ("sfight") bentrok dengan command fun economy bernama sama: biarkan fun economy yang jalan.
+        // Dengan spasi ("s fight") atau "soza fight" aksinya tetap jalan.
+        if (/^s[a-z]/i.test(content) && !/^soza\s/i.test(content)) {
+            const { commands } = require('../funeconomy');
+            if (commands.has(action)) return;
+        }
+
         const me = message.guild.members.me || await message.guild.members.fetchMe().catch(() => null);
         const perms = me && message.channel.permissionsFor?.(me);
         if (!perms?.has([PermissionsBitField.Flags.ViewChannel, PermissionsBitField.Flags.SendMessages])) return;
@@ -76,6 +84,11 @@ module.exports = {
         }
 
         const args = (match[2] || '').trim().split(/\s+/).filter(Boolean);
+
+        // Prefix pendek "s" rawan salah tangkap obrolan biasa ("spoke to him", "spat out"): hanya jalan kalau setelah aksi
+        // tidak ada teks lain selain tag/ID orang.
+        if (!/^soza\s/i.test(content) && !args.every((a) => /^<@!?\d+>$|^\d{17,20}$/.test(a))) return;
+
         const sender = message.author;
         const target = await resolveTarget(message, args);
 
