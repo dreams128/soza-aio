@@ -502,6 +502,9 @@ class LevelingController {
 
     async sendLevelUpMessage(user, messageContext, guildConfig) {
         try {
+            // Level up messages can be turned off (/setup-leveling config levelup); XP and roles still work
+            if (guildConfig.settings.levelUpMessageEnabled === false) return;
+
             const channel = guildConfig.settings.logChannel
                 ? messageContext.guild.channels.cache.get(guildConfig.settings.logChannel)
                 : messageContext.channel;

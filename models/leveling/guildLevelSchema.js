@@ -6,6 +6,7 @@ const guildLevelSchema = new mongoose.Schema({
     enabled: { type: Boolean, default: false },
     settings: {
         logChannel: { type: String, default: null },
+        levelUpMessageEnabled: { type: Boolean, default: true },
         levelUpMessage: { type: String, default: '🎉 {user} leveled up to **Level {level}**!' },
         xpCooldown: { type: Number, default: 60000, min: 5000 }, 
         xpRange: {
