@@ -4,7 +4,8 @@ const { startCommand } = require('../race');
 // biaya masuk, dan semua bayaran masuk ke hadiah.
 module.exports = {
     name: 'prace',
-    aliases: ['pr', 'racebet', 'paidrace'],
+    aliases: ['racebet', 'paidrace', 'pr'],
+    numberSuffix: true,
     async execute(message, args, client) {
         return startCommand(message, args, client, 'paid');
     }

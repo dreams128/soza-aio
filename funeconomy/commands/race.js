@@ -4,6 +4,7 @@ const { startCommand } = require('../race');
 module.exports = {
     name: 'race',
     aliases: ['balap', 'lomba'],
+    numberSuffix: true,
     async execute(message, args, client) {
         return startCommand(message, args, client, 'race');
     }
