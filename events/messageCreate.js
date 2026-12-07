@@ -9,6 +9,7 @@ const afkHandler = require('./afkHandler');
 const { getUserCommands } = require('../models/customCommands/controller');
 const stickyTimers = new Map();
 const AutoResponderModel = require('../models/autoresponses/schema');
+const { fillPlaceholders } = require('../utils/autoResponderText');
 const ServerConfig = require('../models/serverConfig/schema');
 const { handleFaqMessage } = require('../handlers/faqHandler');
 const { getMatchedPrefix } = require('../utils/prefix');
@@ -181,6 +182,7 @@ module.exports = {
 
                     if (!match) continue;
 
+                    const respond = async () => {
                     if (responder.embedData) {
                         try {
                             const embedData = responder.embedData;
@@ -227,7 +229,22 @@ module.exports = {
                             await message.reply('❌ Invalid embed format in AutoResponder.');
                         }
                     } else {
-                        await message.reply(responder.textResponse || '✅ AutoResponder triggered!');
+                        await message.reply(fillPlaceholders(responder.textResponse || '✅ AutoResponder triggered!', message));
+                    }
+                    };
+
+                    if (responder.delay > 0) {
+                        // Wait without blocking other message handling; skip if the trigger message was deleted meanwhile
+                        setTimeout(async () => {
+                            try {
+                                const stillThere = await message.channel.messages.fetch(message.id).catch(() => null);
+                                if (stillThere) await respond();
+                            } catch (delayError) {
+                                console.error('AutoResponder delayed reply error:', delayError);
+                            }
+                        }, responder.delay * 1000);
+                    } else {
+                        await respond();
                     }
 
 
