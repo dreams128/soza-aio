@@ -27,8 +27,16 @@ module.exports = {
             sub.setName('setmessage')
                 .setDescription('Set custom boost messages')
                 .addStringOption(option =>
+                    option.setName('boost_title')
+                        .setDescription('Embed title when someone boosts (placeholders work here too)')
+                        .setRequired(false))
+                .addStringOption(option =>
                     option.setName('boost_message')
-                        .setDescription('Message when someone boosts (use {username}, {servername}, {boostlevel}, {boostcount})')
+                        .setDescription('Message when someone boosts (use {user}, {username}, {server}, {boostlevel}, {boostcount})')
+                        .setRequired(false))
+                .addStringOption(option =>
+                    option.setName('remove_title')
+                        .setDescription('Embed title when someone removes boost')
                         .setRequired(false))
                 .addStringOption(option =>
                     option.setName('remove_message')
@@ -90,6 +98,8 @@ module.exports = {
             } else if (subcommand === 'setmessage') {
                 const boostMessage = interaction.options.getString('boost_message');
                 const removeMessage = interaction.options.getString('remove_message');
+                const boostTitle = interaction.options.getString('boost_title');
+                const removeTitle = interaction.options.getString('remove_title');
 
                 const updateData = { 
                     serverId: serverID, 
@@ -98,6 +108,8 @@ module.exports = {
 
                 if (boostMessage) updateData.boostMessage = boostMessage;
                 if (removeMessage) updateData.removeMessage = removeMessage;
+                if (boostTitle) updateData.boostTitle = boostTitle.slice(0, 256);
+                if (removeTitle) updateData.removeTitle = removeTitle.slice(0, 256);
 
                 await BoostSettings.findOneAndUpdate(
                     { serverId: serverID },
@@ -131,6 +143,8 @@ module.exports = {
                         { name: 'Server ID', value: config.serverId, inline: true },
                         { name: 'Channel', value: config.boostChannelId ? `<#${config.boostChannelId}>` : 'Not set', inline: true },
                         { name: 'Status', value: config.boostStatus ? '✅ Enabled' : '❌ Disabled', inline: true },
+                        { name: 'Boost Title', value: config.boostTitle || 'Default', inline: true },
+                        { name: 'Remove Title', value: config.removeTitle || 'Default', inline: true },
                         { name: 'Boost Message', value: config.boostMessage || 'Default', inline: false },
                         { name: 'Remove Message', value: config.removeMessage || 'Default', inline: false }
                     )
