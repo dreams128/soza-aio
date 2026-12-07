@@ -8,7 +8,7 @@ const {
     acquireGambleLock, releaseGambleLock, onCooldown
 } = require('../utils');
 
-const COLORS = { spinning: 0x7ab8f5, win: 0x2ee820, lose: 0xe74c3c };
+const COLORS = { spinning: 0x7ab8f5, win: 0x00ff00, lose: 0xff0000 };
 const TARGET_LABELS = {
     red: 'Red', black: 'Black', green: 'Green', odd: 'Odd', even: 'Even', low: 'Low (1-18)', high: 'High (19-36)'
 };
