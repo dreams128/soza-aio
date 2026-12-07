@@ -9,6 +9,10 @@ const boostSettingsSchema = new mongoose.Schema({
     boostChannelId: { type: String },
     boostStatus: { type: Boolean, default: false },
     
+    // Judul embed (bisa diatur lewat /setup-boost setmessage)
+    boostTitle: { type: String, default: '🚀 Server Boosted!' },
+    removeTitle: { type: String, default: '😢 Boost Removed' },
+
     // Simple message settings
     boostMessage: { 
         type: String, 
