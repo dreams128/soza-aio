@@ -61,6 +61,9 @@ const MODES = {
         done: 'The ice has settled!'
     }
 };
+// Emoji pesan error sesuai game: Thin Ice (sice/spice) = ⛄, balapan (srace/spr) = 🏇.
+const errorEmoji = (mode) => (mode === 'ice' || mode === 'paidice' ? '⛄' : '🏇');
+const modeError = (mode) => (name, text) => `${errorEmoji(mode)} | **${name}**, ${text}`;
 const modeOf = (race) => MODES[race.mode] || MODES.ice;
 const isPaid = (race) => race.mode === 'paid' || race.mode === 'paidice';
 const isRace = (race) => race.mode === 'race' || race.mode === 'paid'; // memakai animasi balapan
@@ -625,6 +628,7 @@ const argTokens = (args) => args.join(' ')
 
 /** Lomba berbayar: host menentukan biaya masuk; host otomatis ikut (nomor 1) dan membayar juga. */
 async function startPaid(message, args, client, mode = 'paid') {
+    const errorLine = modeError(mode);
     if (!(await ensureRegistered(message, client))) return;
     const hostId = message.author.id;
     const name = displayName(message);
@@ -690,6 +694,7 @@ async function startPaid(message, args, client, mode = 'paid') {
 }
 
 async function startGame(message, args, client, mode) {
+    const errorLine = modeError(mode);
     if (mode === 'paid' || mode === 'paidice') return startPaid(message, args, client, mode);
     if (!message.guild) return send(message, errorLine(displayName(message), 'this game can only be started in a server!'));
     if (!(await ensureRegistered(message, client))) return;
@@ -776,6 +781,7 @@ const starting = new Set(); // "channelId:mode" yang sedang membuat game (menceg
  * kalau ada yang mencoba lagi, muncul pesan yang hilang sendiri setelah 3 detik.
  */
 async function startCommand(message, args, client, mode = 'ice') {
+    const errorLine = modeError(mode);
     if (!message.guild) return send(message, errorLine(displayName(message), 'this game can only be started in a server!'));
     const channelId = message.channel.id;
     // Tiap jenis game (sice, srace, spr) punya jalur sendiri di satu channel: hanya game SEJENIS yang saling menunggu.
