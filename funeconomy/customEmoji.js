@@ -41,6 +41,7 @@ const DEFS = {
     lb2: { animated: true, fallback: '📦' },
     lb3: { animated: true, fallback: '🎁' },
     cr1: { fallback: '📦' },
+    sell: { fallback: '' }, // gambar kanan atas konfirmasi jual (ssell), dipakai lewat URL emoji supaya tidak jadi lampiran ganda
     cr2: { animated: true, fallback: '📦' },
     cr3: { animated: true, fallback: '📦' },
     // boss: tiket untuk melawan boss, crate boss (diam, bergetar, terbuka)
@@ -115,8 +116,6 @@ DEFS.stacklimit = { fallback: '📋' }; // ikon baris Stack Limit di deskripsi b
 DEFS.attmag = { fallback: '⚔️' }; // ikon stat gabungan STR/MAG: "highest/lowest offense stat" (assets/emoji/attmag.png)
 DEFS.shield = { fallback: '🛡️' }; // ikon baris Defense Buff di deskripsi buff (assets/emoji/shield.png)
 DEFS.lock = { fallback: '🔒' }; DEFS.unlock = { fallback: '🔓' };
-// Ikon pilihan privasi autovoice (assets/emoji/pv_*.png)
-DEFS.pv_lock = { fallback: '🔒' }; DEFS.pv_unlock = { fallback: '🔓' }; DEFS.pv_invisible = { fallback: '🙈' }; DEFS.pv_visible = { fallback: '👁️' };
 DEFS.floot = { animated: true, fallback: '🎁' }; // fabled lootbox (diam)
 DEFS.floot2 = { animated: true, fallback: '🎁' }; // fabled lootbox bergetar
 DEFS.floot3 = { animated: true, fallback: '🎁' }; // fabled lootbox terbuka
