@@ -2,7 +2,12 @@ const cfg = require('../config');
 const Economy = require('../../models/funeconomy/economy');
 const Registration = require('../../models/funeconomy/registration');
 const { fmt, displayName, send, sendTemporaryError, errorLine, isAmountToken, parseAmount } = require('../utils');
-const { escapeMarkdown } = require('discord.js');
+const { escapeMarkdown, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
+const emojis = require('../customEmoji');
+const Level = require('../../models/funeconomy/level');
+const GiveLimit = require('../../models/funeconomy/giveLimit');
+const { limitsForLevel } = require('../giveLimits');
+const { dayNumber } = require('./daily')._internals;
 
 module.exports = {
     name: 'give',
@@ -42,18 +47,111 @@ module.exports = {
             return sendTemporaryError(message, errorLine(name, `you don't have enough ${cfg.CASH_NAME}!`));
         }
 
-        // Kurangi atomik dulu; kalau gagal menambah ke penerima, kembalikan ke pengirim
-        const debited = await Economy.deduct(senderId, amount);
-        if (!debited) return sendTemporaryError(message, errorLine(name, `you don't have enough ${cfg.CASH_NAME}!`));
-
-        try {
-            await Economy.add(target.id, amount);
-        } catch (error) {
-            await Economy.add(senderId, amount).catch((refundError) =>
-                console.error('[FUNECONOMY] Could not refund failed give:', refundError));
-            throw error;
+        // Limit harian give (pengirim dan penerima, sesuai level masing-masing)
+        const day = dayNumber();
+        const [senderProfile, targetProfile, senderUse, targetUse] = await Promise.all([
+            Level.getProfile(senderId), Level.getProfile(target.id),
+            GiveLimit.getUsage(senderId, day), GiveLimit.getUsage(target.id, day)
+        ]);
+        const sendLimit = limitsForLevel(senderProfile?.level ?? 1).send;
+        const receiveLimit = limitsForLevel(targetProfile?.level ?? 1).receive;
+        const sendLeft = Math.max(0, sendLimit - senderUse.sent);
+        const receiveLeft = Math.max(0, receiveLimit - targetUse.received);
+        if (amount > sendLeft) {
+            return sendTemporaryError(message, errorLine(name, `you can only send ${cfg.CASH_EMOJI} **${fmt(sendLeft)}** more ${cfg.CASH_NAME} today!`));
         }
+        if (amount > receiveLeft) {
+            return sendTemporaryError(message, errorLine(name, `**${targetName}** can only receive ${cfg.CASH_EMOJI} **${fmt(receiveLeft)}** more ${cfg.CASH_NAME} today!`));
+        }
+        // Konfirmasi dulu (seperti OwO): tombol Confirm / Cancel, hanya pengirim yang bisa menekan
+        const checkE = emojis.get('check');
+        const crossE = emojis.get('cross');
+        const buildButtons = (disabled) => new ActionRowBuilder().addComponents(
+            new ButtonBuilder().setCustomId('give:confirm').setLabel('Confirm').setEmoji(emojis.button(checkE)).setStyle(ButtonStyle.Success).setDisabled(disabled),
+            new ButtonBuilder().setCustomId('give:cancel').setLabel('Cancel').setEmoji(emojis.button(crossE)).setStyle(ButtonStyle.Danger).setDisabled(disabled)
+        );
+        const buildEmbed = (color) => ({
+            color,
+            author: { name: `${name}, you are about to give ${cfg.CASH_NAME} to ${targetName}` },
+            description: `To confirm this transaction, click ${checkE} Confirm.\nTo cancel this transaction, click ${crossE} Cancel.\n\n`
+                + `⚠️ *It is against our rules to trade ${cfg.CASH_NAME} for anything of monetary value. This includes real money, crypto, nitro, or anything similar. You will be **banned** for doing so.*\n\n`
+                + `<@${senderId}> will give <@${target.id}>:\n\`\`\`\n${fmt(amount)} ${cfg.CASH_NAME}\n\`\`\``,
+            timestamp: new Date().toISOString()
+        });
+        const prompt = await message.channel.send({
+            embeds: [buildEmbed(0x7ab8f5)], components: [buildButtons(false)], allowedMentions: { parse: [] }
+        });
 
-        return send(message, `${cfg.EMOJI.GIVE} | **${name}** sent ${cfg.CASH_EMOJI} **${fmt(amount)}** to **${targetName}**!`);
+        const collector = prompt.createMessageComponentCollector({ time: 60000 });
+        let finished = false;
+        collector.on('collect', async (interaction) => {
+            if (interaction.user.id !== senderId) {
+                return interaction.reply({ content: 'This is not your transaction!', ephemeral: true }).catch(() => {});
+            }
+            if (finished) return interaction.deferUpdate().catch(() => {});
+            finished = true;
+            collector.stop('done');
+
+            if (interaction.customId === 'give:cancel') {
+                return interaction.update({
+                    content: `${crossE} | **${name}** declined the transaction`,
+                    embeds: [buildEmbed(0xff0000)], components: [buildButtons(true)], allowedMentions: { parse: [] }
+                }).catch(() => {});
+            }
+
+            try {
+                const fail = async (text) => interaction.update({
+                    content: errorLine(name, text), embeds: [], components: [], allowedMentions: { parse: [] }
+                }).catch(() => {});
+                // Hitung ulang limit dan saldo saat konfirmasi
+                const day2 = dayNumber();
+                const [sp, tp, su, tu] = await Promise.all([
+                    Level.getProfile(senderId), Level.getProfile(target.id),
+                    GiveLimit.getUsage(senderId, day2), GiveLimit.getUsage(target.id, day2)
+                ]);
+                const sLimit = limitsForLevel(sp?.level ?? 1).send;
+                const rLimit = limitsForLevel(tp?.level ?? 1).receive;
+                if (amount > Math.max(0, sLimit - su.sent)) return fail(`you can only send ${cfg.CASH_EMOJI} **${fmt(Math.max(0, sLimit - su.sent))}** more ${cfg.CASH_NAME} today!`);
+                if (amount > Math.max(0, rLimit - tu.received)) return fail(`**${targetName}** can only receive ${cfg.CASH_EMOJI} **${fmt(Math.max(0, rLimit - tu.received))}** more ${cfg.CASH_NAME} today!`);
+                if (!(await GiveLimit.reserve(senderId, 'sent', amount, sLimit, day2))) return fail('you reached your daily send limit!');
+                if (!(await GiveLimit.reserve(target.id, 'received', amount, rLimit, day2))) {
+                    await GiveLimit.release(senderId, 'sent', amount, day2).catch(() => {});
+                    return fail(`**${targetName}** reached their daily receive limit!`);
+                }
+
+                const undo = async () => {
+                    await GiveLimit.release(senderId, 'sent', amount, day2).catch(() => {});
+                    await GiveLimit.release(target.id, 'received', amount, day2).catch(() => {});
+                };
+                // Kurangi atomik dulu; kalau gagal menambah ke penerima, kembalikan ke pengirim
+                const debited = await Economy.deduct(senderId, amount);
+                if (!debited) {
+                    await undo();
+                    return fail(`you don't have enough ${cfg.CASH_NAME}!`);
+                }
+                try {
+                    await Economy.add(target.id, amount);
+                } catch (error) {
+                    await undo();
+                    await Economy.add(senderId, amount).catch((refundError) =>
+                        console.error('[FUNECONOMY] Could not refund failed give:', refundError));
+                    throw error;
+                }
+                return interaction.update({
+                    content: `${cfg.EMOJI.GIVE} | **${name}** sent ${cfg.CASH_EMOJI} **${fmt(amount)}** to **${targetName}**!`,
+                    embeds: [], components: [], allowedMentions: { parse: [] }
+                }).catch(() => {});
+            } catch (error) {
+                console.error('[FUNECONOMY] give confirm failed:', error);
+                return interaction.update({ content: errorLine(name, 'something went wrong!'), embeds: [], components: [] }).catch(() => {});
+            }
+        });
+        collector.on('end', (_collected, reason) => {
+            if (reason === 'done') return;
+            prompt.edit({
+                content: `${crossE} | **${name}** declined the transaction`,
+                embeds: [buildEmbed(0xff0000)], components: [buildButtons(true)], allowedMentions: { parse: [] }
+            }).catch(() => {});
+        });
     }
 };
