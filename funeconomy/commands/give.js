@@ -58,10 +58,10 @@ module.exports = {
         const sendLeft = Math.max(0, sendLimit - senderUse.sent);
         const receiveLeft = Math.max(0, receiveLimit - targetUse.received);
         if (amount > sendLeft) {
-            return sendTemporaryError(message, errorLine(name, `you can only send ${cfg.CASH_EMOJI} **${fmt(sendLeft)}** more ${cfg.CASH_NAME} today!`));
+            return send(message, errorLine(name, `you can only send ${cfg.CASH_EMOJI} **${fmt(sendLeft)}** more ${cfg.CASH_NAME} today!`));
         }
         if (amount > receiveLeft) {
-            return sendTemporaryError(message, errorLine(name, `**${targetName}** can only receive ${cfg.CASH_EMOJI} **${fmt(receiveLeft)}** more ${cfg.CASH_NAME} today!`));
+            return send(message, errorLine(name, `**${targetName}** can only receive ${cfg.CASH_EMOJI} **${fmt(receiveLeft)}** more ${cfg.CASH_NAME} today!`));
         }
         // Konfirmasi dulu (seperti OwO): tombol Confirm / Cancel, hanya pengirim yang bisa menekan
         const checkE = emojis.get('check');
