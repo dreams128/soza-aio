@@ -146,71 +146,40 @@ function detailEmbed(weapon, ownerName, animalKey) {
 	};
 }
 
-/* Satu bagian reroll ala OwO: judul [CURRENT]/[NEW], statistik, deskripsi, lalu buff dan passive (nama tebal bergaris bawah) */
-function rerollSection(label, weapon) {
-	const num = (n) => Number(n).toLocaleString('en-US');
-	let body = `### ${weapon.emoji} \`${label}\` ${weapon.fullName}\n`;
-	body += `**ID:** \`${weapon.uwid}\`\n`;
-	body += `**Quality:** ${weapon.rank.emoji} ${weapon.avgQuality}%\n`;
-	body += `**Wear:** \`${String(weapon.wearName || '').toUpperCase()}\`\n`;
-	if (weapon.bossKey) body += '**Type:** `BOSS`\n';
-	body += `**Weapon Cost:** ${num(Math.ceil(weapon.manaCost))} ${WeaponInterface.wpEmoji}\n\n`;
-	body += `__**Description**__\n${weapon.desc}`;
-	const extras = [];
-	if (weapon.buffList.length > 0) {
-		for (const buff of weapon.getBuffs()) extras.push(`${buff.emoji} __**${buff.name}**__ - ${buff.desc}`);
-	}
-	for (const passive of weapon.passives) extras.push(`${passive.emoji} __**${passive.name}**__ - ${passive.desc}`);
-	if (extras.length) body += `\n\n${extras.join('\n\n')}`;
-	return body.slice(0, 1900);
+function rerollField(title, weapon) {
+	const d = describeWeapon(weapon).description.replace(/\*\*Sell Value:\*\*.*\n/, '').replace(/\*\*Name:\*\*.*\n/, '');
+	return { name: `${weapon.emoji} **${title}** ${weapon.fullName}`.slice(0, 256), value: d.slice(0, 1024) };
 }
 
-/*
- * Perbandingan reroll (CURRENT vs NEW) ala OwO: satu kotak (Components V2) berisi kedua senjata,
- * footer, dan tombol di dalam kotak. customId: fbattle:rr:<confirm|cancel|again>:<owner>:<uwid>
- */
+/* Perbandingan reroll (CURRENT vs NEW) + tombol konfirmasi */
 function rerollMessage(ownerId, ownerName, oldWeapon, newWeapon, { disabled = false, color = EMBED_COLOR, note, shards } = {}) {
+	const embed = {
+		author: { name: `${ownerName} spent ${weaponDb.REROLL_PRICE} Weapon Shards to reroll!` },
+		color,
+		footer: { text: `Reroll Changes: ${newWeapon.rrCount} | Reroll Attempts: ${newWeapon.rrAttempt}` },
+		fields: [rerollField('[CURRENT]', oldWeapon), rerollField('[NEW]', newWeapon)]
+	};
+	if (oldWeapon.wear.id !== newWeapon.wear.id) {
+		embed.description = `⚠️ Your wear will change from \`${oldWeapon.wearName}\` to \`${newWeapon.wearName}\` ⚠️`;
+	}
 	const id = (action) => `${PREFIX}:rr:${action}:${ownerId}:${oldWeapon.ruwid}`;
 	const buttons = [
-		button(id('confirm'), { label: 'Confirm', emoji: emojis.get('check'), style: 3, disabled }),
-		button(id('cancel'), { label: 'Cancel', emoji: emojis.get('cross'), style: 4, disabled })
+		new ButtonBuilder().setCustomId(id('confirm')).setLabel('Confirm').setEmoji(emojis.button(emojis.get('check'))).setStyle(ButtonStyle.Success).setDisabled(disabled),
+		new ButtonBuilder().setCustomId(id('cancel')).setLabel('Cancel').setEmoji(emojis.button(emojis.get('cross'))).setStyle(ButtonStyle.Danger).setDisabled(disabled)
 	];
 	// Tombol abu-abu (tidak bisa diklik) berisi sisa Weapon Shards, seperti OwO.
 	if (shards !== undefined && shards !== null) {
-		buttons.push(button(id('shards'), { label: Number(shards).toLocaleString('en-US'), emoji: emojis.shard(), style: 2, disabled: true }));
+		buttons.push(new ButtonBuilder().setCustomId(id('shards')).setLabel(Number(shards).toLocaleString('en-US')).setEmoji(emojis.button(emojis.shard())).setStyle(ButtonStyle.Secondary).setDisabled(true));
 	}
-	buttons.push(button(id('again'), { label: 'Reroll', emoji: emojis.get('reroll'), style: 1, disabled }));
-
-	const components = [];
-	if (note) components.push(text(note), separator());
-	components.push(text(`### ${ownerName} spent ${weaponDb.REROLL_PRICE} ${emojis.shard()} Weapon Shards to reroll!`), separator());
-	if (oldWeapon.wear.id !== newWeapon.wear.id) {
-		components.push(text(`⚠️ Your wear will change from \`${oldWeapon.wearName}\` to \`${newWeapon.wearName}\` ⚠️`));
-	}
-	components.push(
-		text(rerollSection('[CURRENT]', oldWeapon)),
-		separator(),
-		text(rerollSection('[NEW]', newWeapon)),
-		separator(),
-		text(`-# Reroll Changes: ${newWeapon.rrCount} | Reroll Attempts: ${newWeapon.rrAttempt}`),
-		{ type: 1, components: buttons }
-	);
-	return { components: [{ type: 17, accent_color: color, components }], flags: V2 };
-}
-
-/* Pesan pengganti kalau reroll sudah tidak aktif (pesan Components V2 tidak bisa diganti ke teks biasa) */
-function rerollGone() {
-	return { components: [{ type: 17, accent_color: EXPIRED_COLOR, components: [text('This reroll is no longer active.')] }], flags: V2 };
+	buttons.push(new ButtonBuilder().setCustomId(id('again')).setLabel('Reroll').setEmoji(emojis.button(emojis.get('reroll'))).setStyle(ButtonStyle.Primary).setDisabled(disabled));
+	const row = new ActionRowBuilder().addComponents(buttons);
+	return { content: note || '', embeds: [embed], components: [row] };
 }
 
 /*
- * Konfirmasi jual semua senjata satu rank (`ssell uw`). Gambar kanan atas = assets/sell.png (kalau ada).
+ * Konfirmasi jual semua senjata satu rank (`ssell uw`). Gambar kanan atas = emoji aplikasi 'sell' (assets/emoji/sell.png).
  * customId: fbattle:sw:<sell|cancel>:<owner>:<rankIndex>
  */
-const SELL_IMAGE = path.join(__dirname, '..', '..', 'assets', 'sell.png');
-const SELL_IMAGE_NAME = 'sell.png';
-const hasSellImage = () => { try { return fs.existsSync(SELL_IMAGE); } catch { return false; } };
-
 function sellMessage(ownerId, rankIndex, weapons, { disabled = false, color = EMBED_COLOR, result, withFile = true } = {}) {
 	const rankName = RANK_NAMES[rankIndex];
 	const rankEmoji = weapons[0]?.rank?.emoji || WeaponInterface.ranks[rankIndex][2] || '';
@@ -224,17 +193,15 @@ function sellMessage(ownerId, rankIndex, weapons, { disabled = false, color = EM
 		if (weapons.some((w) => w.bossKey)) description += '\n\n⚠️ **Warning:** Some of these weapons are Boss Weapons.';
 	}
 	const embed = { color, description };
-	const files = [];
-	if (hasSellImage()) {
-		embed.thumbnail = { url: `attachment://${SELL_IMAGE_NAME}` };
-		if (withFile) files.push({ attachment: SELL_IMAGE, name: SELL_IMAGE_NAME });
-	}
+	// Gambar lewat URL emoji aplikasi (bukan lampiran), jadi tidak muncul dobel dan tetap ada setelah tombol dimatikan.
+	const thumbnail = emojiImageUrl(emojis.get('sell'), 256);
+	if (thumbnail) embed.thumbnail = { url: thumbnail };
 	const id = (action) => `${PREFIX}:sw:${action}:${ownerId}:${rankIndex}`;
 	const row = new ActionRowBuilder().addComponents(
 		new ButtonBuilder().setCustomId(id('sell')).setLabel('Sell').setEmoji(emojis.button(emojis.get('check'))).setStyle(ButtonStyle.Success).setDisabled(disabled),
 		new ButtonBuilder().setCustomId(id('cancel')).setLabel('Cancel').setEmoji(emojis.button(emojis.get('cross'))).setStyle(ButtonStyle.Danger).setDisabled(disabled)
 	);
-	return { embeds: [embed], components: [row], ...(files.length ? { files } : {}) };
+	return { embeds: [embed], components: [row] };
 }
 
 /*
@@ -246,23 +213,21 @@ function sellOneMessage(ownerId, weapon, { disabled = false, color = EMBED_COLOR
 	let description = `Are you sure you want to sell **1** ${weapon.rank.emoji} weapon for **${price.toLocaleString('en-US')}** ${cfg.CASH_EMOJI}?\n\n${weapon.emoji} \`${weapon.uwid}\` \`${weapon.avgQuality}%\` ${weapon.name}`;
 	if (weapon.bossKey) description += '\n\n⚠️ **Warning:** This weapon is a Boss Weapon.';
 	const embed = { color, description };
-	const files = [];
-	if (hasSellImage()) {
-		embed.thumbnail = { url: `attachment://${SELL_IMAGE_NAME}` };
-		if (withFile) files.push({ attachment: SELL_IMAGE, name: SELL_IMAGE_NAME });
-	}
+	// Gambar lewat URL emoji aplikasi (bukan lampiran), jadi tidak muncul dobel dan tetap ada setelah tombol dimatikan.
+	const thumbnail = emojiImageUrl(emojis.get('sell'), 256);
+	if (thumbnail) embed.thumbnail = { url: thumbnail };
 	const id = (action) => `${PREFIX}:sw1:${action}:${ownerId}:${weapon.uwid}`;
 	const row = new ActionRowBuilder().addComponents(
 		new ButtonBuilder().setCustomId(id('sell')).setLabel('Sell').setEmoji(emojis.button(emojis.get('check'))).setStyle(ButtonStyle.Success).setDisabled(disabled),
 		new ButtonBuilder().setCustomId(id('cancel')).setLabel('Cancel').setEmoji(emojis.button(emojis.get('cross'))).setStyle(ButtonStyle.Danger).setDisabled(disabled)
 	);
-	return { embeds: [embed], components: [row], ...(files.length ? { files } : {}) };
+	return { embeds: [embed], components: [row] };
 }
 
 /* URL gambar dari emoji kustom (untuk gambar kecil di kanan atas) */
-function emojiImageUrl(emoji) {
+function emojiImageUrl(emoji, size = 128) {
 	const match = /^<(a?):\w+:(\d+)>$/.exec(emoji || '');
-	return match ? `https://cdn.discordapp.com/emojis/${match[2]}.${match[1] ? 'gif' : 'png'}?size=128` : null;
+	return match ? `https://cdn.discordapp.com/emojis/${match[2]}.${match[1] ? 'gif' : 'png'}?size=${size}` : null;
 }
 
 /*
@@ -306,4 +271,4 @@ async function crateViewMessage(ownerId, ownerName, uwids, index, crateMessageId
 /* Nama pemilik ala OwO: "@username" (teks biasa, bukan mention dan bukan display name) */
 const ownerTag = (user) => `@${String(user?.username ?? 'unknown').replace(/([\\_*~`|>])/g, '\\$1')}`;
 
-module.exports = { ownerTag, crateViewMessage, sellMessage, sellOneMessage, PREFIX, PER_PAGE, listMessage, helpText, RANK_NAMES, SORT_LABELS, detailEmbed, describeWeapon, rerollMessage, rerollGone, weaponIcons };
+module.exports = { ownerTag, crateViewMessage, sellMessage, sellOneMessage, PREFIX, PER_PAGE, listMessage, helpText, RANK_NAMES, SORT_LABELS, detailEmbed, describeWeapon, rerollMessage, weaponIcons };
