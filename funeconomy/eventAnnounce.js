@@ -65,13 +65,13 @@ function render(event, now = Date.now()) {
         `${emojis.shard()} 300-1,000`
     ].join(', ');
     const body = [
-        '## 🎄❄️ MERRY CHRISTMAS EVERYONE! ❄️🎄',
+        '🎄❄️ MERRY CHRISTMAS EVERYONE! ❄️🎄',
         '**Dec Event FAQ**',
         '',
         '__What are the holidays being celebrated?__',
         '||Christmas, New Years and special Winter themed pet||',
         '__How long is the event?__',
-        `Event ending at <t:${Math.floor((event.end - 1000) / 1000)}:F>`,
+        `Ends at <t:${Math.floor((event.end - 1000) / 1000)}:F>`,
         `__How many ${special} pets are available?__`,
         `- Pet Amount: ||${pets.length} pets||`,
         // Emoji kustom tidak tampil di dalam spoiler, jadi hanya nama emojinya (mis. 2026dec_rudolph).
@@ -89,7 +89,7 @@ function render(event, now = Date.now()) {
         'The rewards are added straight to your inventory.',
         `- Possible rewards: ||${rewards}, small chance for ${emojis.floot()}||`,
         '',
-        'Merry Christmas to those who celebrate and Happy New Years!!'
+        `Merry Christmas to those who celebrate and Happy New Years!! See you all in ${EVENTS[event.name].start[0] + 1} 🎆`
     ].join('\n');
     return {
         components: [{
