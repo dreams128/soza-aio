@@ -37,7 +37,6 @@ const securityFilters = {
         /@everyone|@here/gi,                         
         /discord\.gg\/[\w-]+/gi,                   
         /https?:\/\/[^\s]+/gi,                      
-        /[A-Z\s]{25,}/,                          
         /(.)\1{8,}/g,                        
     ]
 };
@@ -50,17 +49,7 @@ module.exports = {
             option.setName('message')
                 .setDescription('The message you want the bot to say')
                 .setRequired(true)
-                .setMaxLength(1500))
-        .addStringOption(option =>
-            option.setName('style')
-                .setDescription('How to display the message')
-                .setRequired(false)
-                .addChoices(
-                    { name: '💬 Plain Text', value: 'plain' },
-                    { name: '📋 Embed Style', value: 'embed' },
-                    { name: '💡 Info Box', value: 'info' },
-                    { name: '✨ Announcement', value: 'announcement' }
-                )),
+                .setMaxLength(1500)),
 
     async execute(interaction) {
         if (!interaction.isChatInputCommand?.()) {
@@ -81,7 +70,6 @@ module.exports = {
         }
 
         const message = interaction.options.getString('message');
-        const style = interaction.options.getString('style') || 'plain';
 
        
         const securityResult = this.checkMessageSafety(message);
@@ -103,7 +91,7 @@ module.exports = {
             .setAccentColor(0x00ff00)
             .addTextDisplayComponents(
                 new TextDisplayBuilder()
-                    .setContent(`# ✅ Message Sent!\n## Say Command Success\n\n> Your message has been posted successfully\n> Style: ${style.charAt(0).toUpperCase() + style.slice(1)}`)
+                    .setContent(`# ✅ Message Sent!\n## Say Command Success\n\n> Your message has been posted successfully`)
             )
             .addSeparatorComponents(new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Large))
             .addTextDisplayComponents(
@@ -113,7 +101,7 @@ module.exports = {
             .addSeparatorComponents(new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Small))
             .addTextDisplayComponents(
                 new TextDisplayBuilder()
-                    .setContent(`*✅ Posted successfully • ${style} style • ${message.length} chars • All good!*`)
+                    .setContent(`*✅ Posted successfully • ${message.length} chars • All good!*`)
             );
 
         await interaction.editReply({
@@ -122,7 +110,7 @@ module.exports = {
         });
 
     
-        await this.sendFormattedMessage(interaction.channel, message, style, interaction.user);
+        await interaction.channel.send({ content: message });
     },
 
     checkMessageSafety(message) {
@@ -154,66 +142,6 @@ module.exports = {
         return { safe: true };
     },
 
-    async sendFormattedMessage(channel, message, style, author) {
-        switch (style) {
-            case 'embed':
-                const embedContainer = new ContainerBuilder()
-                    .setAccentColor(0x3498db)
-                    .addTextDisplayComponents(
-                        new TextDisplayBuilder()
-                            .setContent(`## 💬 **Message**\n\n${message}`)
-                    )
-                    .addSeparatorComponents(new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Small))
-                    .addTextDisplayComponents(
-                        new TextDisplayBuilder()
-                            .setContent(`*📝 Via say command • By ${author.displayName}*`)
-                    );
-
-                await channel.send({
-                    components: [embedContainer],
-                    flags: MessageFlags.IsComponentsV2
-                });
-                break;
-
-            case 'info':
-                const infoContainer = new ContainerBuilder()
-                    .setAccentColor(0x17a2b8)
-                    .addTextDisplayComponents(
-                        new TextDisplayBuilder()
-                            .setContent(`# ℹ️ Message\n## From ${author.displayName}\n\n> ${message}`)
-                    );
-
-                await channel.send({
-                    components: [infoContainer],
-                    flags: MessageFlags.IsComponentsV2
-                });
-                break;
-
-            case 'announcement':
-                const announcementContainer = new ContainerBuilder()
-                    .setAccentColor(0xffd700)
-                    .addTextDisplayComponents(
-                        new TextDisplayBuilder()
-                            .setContent(`# 📢 Announcement\n## Important Message\n\n> ${message}`)
-                    )
-                    .addSeparatorComponents(new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Small))
-                    .addTextDisplayComponents(
-                        new TextDisplayBuilder()
-                            .setContent(`*📢 Announcement by ${author.displayName} • ${new Date().toLocaleString()}*`)
-                    );
-
-                await channel.send({
-                    components: [announcementContainer],
-                    flags: MessageFlags.IsComponentsV2
-                });
-                break;
-
-            default: 
-                await channel.send({ content: message });
-                break;
-        }
-    },
-
     async sendSlashOnlyMessage(interaction) {
         const alertContainer = new ContainerBuilder()
             .setAccentColor(0x3498db)
@@ -224,7 +152,7 @@ module.exports = {
             .addSeparatorComponents(new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Large))
             .addTextDisplayComponents(
                 new TextDisplayBuilder()
-                    .setContent(`## 🛡️ **Simple Safety Features**\n\n**What's Blocked:**\n• Truly inappropriate language\n• @everyone/@here mentions\n• Discord invites and links\n• Excessive caps or spam\n\n**What's Allowed:**\n• Normal conversation (hello, hi, etc.)\n• Friendly messages\n• Questions and comments\n• Emojis and punctuation\n\n**Usage:**\n\`/say message:Hello everyone!\`\n\`/say message:Good morning! style:embed\``)
+                    .setContent(`## 🛡️ **Simple Safety Features**\n\n**What's Blocked:**\n• Truly inappropriate language\n• @everyone/@here mentions\n• Discord invites and links\n• Excessive caps or spam\n\n**What's Allowed:**\n• Normal conversation (hello, hi, etc.)\n• Friendly messages\n• Questions and comments\n• Emojis and punctuation\n\n**Usage:**\n\`/say message:Hello everyone!\``)
             );
 
         return await interaction.reply({
