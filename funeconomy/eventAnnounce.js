@@ -71,10 +71,11 @@ function render(event, now = Date.now()) {
         '__What are the holidays being celebrated?__',
         '||Christmas, New Years and special Winter themed pet||',
         '__How long is the event?__',
-        `Ends in **${formatLeft(event.end - now)}**`,
+        `Event ending at <t:${Math.floor((event.end - 1000) / 1000)}:F>`,
         `__How many ${special} pets are available?__`,
         `- Pet Amount: ||${pets.length} pets||`,
-        `- Pet Names: ||${pets.map((a) => `${a.value} ${a.name}`).join(', ')}||`,
+        // Emoji kustom tidak tampil di dalam spoiler, jadi hanya nama emojinya (mis. 2026dec_rudolph).
+        `- Pet Names: ||${pets.map((a) => `${EVENTS[event.name].start[0]}dec_${a.name}`).join(', ')}||`,
         `- Catch Rates: ${rate.toFixed(2)}% each`,
         `__Can I use my ${gem} Special Gems for this event?__`,
         'Yes, you can use your special gems during the event!',
