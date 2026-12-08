@@ -1704,3 +1704,6 @@ module.exports = {
 -------------------------------------
 > © 2025 GlaceYT.com | All rights reserved.
 */
+
+// Dipakai juga oleh perintah prefix (excesscommands/other/ban.js, kick.js, timeout.js, ...).
+module.exports.logModerationAction = logModerationAction;
