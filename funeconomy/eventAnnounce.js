@@ -89,7 +89,7 @@ function render(event, now = Date.now()) {
         'The rewards are added straight to your inventory.',
         `- Possible rewards: ||${rewards}, small chance for ${emojis.floot()}||`,
         '',
-        `Merry Christmas to those who celebrate and Happy New Years!! See you all in ${EVENTS[event.name].start[0] + 1} 🎆`
+        `Merry Christmas to those who celebrate and Happy New Years!! See you all in ${EVENTS[event.name].start[0] + 1} ${emojis.bossVictory()}`
     ].join('\n');
     return {
         components: [{
