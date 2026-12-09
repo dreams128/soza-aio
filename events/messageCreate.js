@@ -9,6 +9,27 @@ const afkHandler = require('./afkHandler');
 const { getUserCommands } = require('../models/customCommands/controller');
 const stickyTimers = new Map();
 const AutoResponderModel = require('../models/autoresponses/schema');
+
+// Emoji acak untuk placeholder {emoji} di autoresponder (emoji yang ada di keyboard)
+const AUTORESPONDER_EMOJIS = [
+    '😀', '😁', '😂', '🤣', '😊', '😍', '😘', '😎', '🤩', '🥳', '😇', '🙂', '😉', '🤗', '🤔', '😴',
+    '😭', '😅', '😆', '😋', '😜', '🤪', '🥰', '😏', '🙃', '😌', '🤭', '😳', '🥺', '😤', '😱', '🤯',
+    '👍', '👏', '🙌', '👌', '✌️', '🤞', '🤝', '🙏', '💪', '👀', '🔥', '✨', '🎉', '🎊', '💯', '💥',
+    '❤️', '💜', '💙', '💚', '💛', '🧡', '🖤', '🤍', '⭐', '🌟', '🌈', '☀️', '🌙', '⚡', '❄️', '🍀',
+    '🌸', '🌹', '🎵', '🎶', '🎯', '🎮', '🍕', '🍔', '🍟', '🍩', '🍪', '🧋', '☕', '🍓'
+];
+
+// Ganti {user} (mention), {username} (nama tanpa mention), dan {emoji} (acak, tiap kemunculan berbeda)
+function renderAutoResponderText(text, message) {
+    const bag = [...AUTORESPONDER_EMOJIS];
+    return String(text)
+        .replace(/\{user\}/gi, () => `<@${message.author.id}>`)
+        .replace(/\{username\}/gi, () => message.member?.displayName ?? message.author.username)
+        .replace(/\{emoji\}/gi, () => {
+            if (bag.length === 0) bag.push(...AUTORESPONDER_EMOJIS);
+            return bag.splice(Math.floor(Math.random() * bag.length), 1)[0];
+        });
+}
 const ServerConfig = require('../models/serverConfig/schema');
 const { handleFaqMessage } = require('../handlers/faqHandler');
 const { getMatchedPrefix } = require('../utils/prefix');
@@ -184,6 +205,22 @@ module.exports = {
                     // ping false: balasan tidak mem-ping pengirim dan tag di dalam teks tidak memicu notifikasi
                     const allowedMentions = responder.ping === false ? { parse: [], repliedUser: false } : undefined;
 
+                    // delay > 0: balas setelah jeda (tidak menahan proses lain); kalau pesan asli sudah dihapus, kirim biasa
+                    const delaySec = Math.max(0, Math.min(300, Number(responder.delay) || 0));
+                    const deliver = (payload) => {
+                        const full = { ...payload, ...(allowedMentions && { allowedMentions }) };
+                        if (delaySec <= 0) return message.reply(full);
+                        setTimeout(async () => {
+                            try {
+                                await message.reply(full);
+                            } catch {
+                                await message.channel.send({ ...full, reply: undefined }).catch((error) =>
+                                    console.error('AutoResponder delayed reply failed:', error));
+                            }
+                        }, delaySec * 1000);
+                        return Promise.resolve();
+                    };
+
                     if (responder.embedData) {
                         try {
                             const embedData = responder.embedData;
@@ -224,13 +261,13 @@ module.exports = {
                                 embed.addFields(safeFields);
                             }
 
-                            await message.reply({ embeds: [embed], ...(allowedMentions && { allowedMentions }) });
+                            await deliver({ embeds: [embed] });
                         } catch (embedError) {
                             console.error('AutoResponder Embed Error:', embedError);
                             await message.reply('❌ Invalid embed format in AutoResponder.');
                         }
                     } else {
-                        await message.reply({ content: responder.textResponse || '✅ AutoResponder triggered!', ...(allowedMentions && { allowedMentions }) });
+                        await deliver({ content: renderAutoResponderText(responder.textResponse || '✅ AutoResponder triggered!', message) });
                     }
 
 
