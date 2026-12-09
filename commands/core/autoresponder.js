@@ -68,6 +68,12 @@ module.exports = {
                     option.setName('ping')
                         .setDescription('Ping the user on reply/tags? (true = ping, false = no ping). Default: true.')
                         .setRequired(false))
+                .addIntegerOption(option =>
+                    option.setName('delay')
+                        .setDescription('Seconds to wait before replying (0-300). Default: 0 (instant).')
+                        .setMinValue(0)
+                        .setMaxValue(300)
+                        .setRequired(false))
                 .addStringOption(option =>
                     option.setName('text_response')
                         .setDescription('Non-embed response (optional).')
@@ -158,6 +164,7 @@ module.exports = {
                 const channelInput = interaction.options.getString('channels');
                 const status = interaction.options.getBoolean('status');
                 const ping = interaction.options.getBoolean('ping') ?? true;
+                const delay = interaction.options.getInteger('delay') ?? 0;
 
                 const channels = (channelInput === 'all')
                     ? ['all']
@@ -282,7 +289,7 @@ module.exports = {
                     };
                 }
 
-                await createOrUpdateAutoResponder(userId, guildId, trigger, textResponse, embedData, matchType, channels, status, ping);
+                await createOrUpdateAutoResponder(userId, guildId, trigger, textResponse, embedData, matchType, channels, status, ping, delay);
                 
                 const successContainer = new ContainerBuilder()
                     .setAccentColor(0x00FF00)
@@ -304,6 +311,7 @@ module.exports = {
                                         `**📺 Channels:** ${channels.join(', ')}`,
                                         `**⚡ Status:** ${status ? '✅ Enabled' : '❌ Disabled'}`,
                                         `**🔔 Ping:** ${ping ? 'On' : 'Off'}`,
+                                        `**⏱️ Delay:** ${delay}s`,
                                         `**📝 Response Type:** ${useEmbed ? 'Embed' : 'Text'}`
                                     ].join('\n'))
                             )
