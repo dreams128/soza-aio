@@ -26,7 +26,7 @@ const {
     SeparatorSpacingSize,
     MessageFlags
 } = require('discord.js');
-const adminOrBotOwner = require('../../utils/adminOrBotOwner');
+const checkPermissions = require('../../utils/checkPermissions');
 const {
     createOrUpdateAutoResponder,
     deleteAutoResponder,
@@ -38,6 +38,7 @@ module.exports = {
     data: new SlashCommandBuilder()
         .setName('autoresponder')
         .setDescription('🤖 Manage AutoResponders.')
+        .setDefaultMemberPermissions(PermissionsBitField.Flags.ManageGuild)
 
         .addSubcommand(subcommand =>
             subcommand
@@ -64,15 +65,13 @@ module.exports = {
                     option.setName('status')
                         .setDescription('Enable or disable the AutoResponder.')
                         .setRequired(true))
+                .addBooleanOption(option =>
+                    option.setName('ping')
+                        .setDescription('Ping the user on reply/tags? (true = ping, false = no ping). Default: true.')
+                        .setRequired(false))
                 .addStringOption(option =>
                     option.setName('text_response')
-                        .setDescription('Reply text. Use {user}, {username}, {emoji} (random emoji).')
-                        .setRequired(false))
-                .addIntegerOption(option =>
-                    option.setName('delay')
-                        .setDescription('Seconds to wait before replying (0-300, default 0).')
-                        .setMinValue(0)
-                        .setMaxValue(300)
+                        .setDescription('Non-embed response (optional).')
                         .setRequired(false))
                 .addBooleanOption(option =>
                     option.setName('use_embed')
@@ -135,15 +134,8 @@ module.exports = {
 
     async execute(interaction) {
         if (interaction.isCommand && interaction.isCommand()) {
-            // Allowed: server owner, members with the Administrator permission (also via roles) and the bot owner only
-            if (!adminOrBotOwner(interaction)) {
-                return interaction.reply({
-                    content: '❌ Only the server owner, members with the Administrator permission, and the bot owner can use this command.',
-                    flags: MessageFlags.Ephemeral
-                });
-            }
-            // Replies are only visible to the person who ran the command
-            await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+            if (!await checkPermissions(interaction)) return;
+            await interaction.deferReply();
 
             const subcommand = interaction.options.getSubcommand();
             const userId = interaction.user.id;
@@ -156,7 +148,7 @@ module.exports = {
                 const matchType = interaction.options.getString('match');
                 const channelInput = interaction.options.getString('channels');
                 const status = interaction.options.getBoolean('status');
-                const delay = interaction.options.getInteger('delay') || 0;
+                const ping = interaction.options.getBoolean('ping') ?? true;
 
                 const channels = (channelInput === 'all')
                     ? ['all']
@@ -281,7 +273,7 @@ module.exports = {
                     };
                 }
 
-                await createOrUpdateAutoResponder(userId, guildId, trigger, textResponse, embedData, matchType, channels, status, delay);
+                await createOrUpdateAutoResponder(userId, guildId, trigger, textResponse, embedData, matchType, channels, status, ping);
                 
                 const successContainer = new ContainerBuilder()
                     .setAccentColor(0x00FF00)
@@ -302,8 +294,8 @@ module.exports = {
                                         `**🎯 Match Type:** ${matchType}`,
                                         `**📺 Channels:** ${channels.join(', ')}`,
                                         `**⚡ Status:** ${status ? '✅ Enabled' : '❌ Disabled'}`,
-                                        `**📝 Response Type:** ${useEmbed ? 'Embed' : 'Text'}`,
-                                        `**⏱️ Delay:** ${delay > 0 ? `${delay}s` : 'None'}`
+                                        `**🔔 Ping:** ${ping ? 'On' : 'Off'}`,
+                                        `**📝 Response Type:** ${useEmbed ? 'Embed' : 'Text'}`
                                     ].join('\n'))
                             )
                             .setThumbnailAccessory(
