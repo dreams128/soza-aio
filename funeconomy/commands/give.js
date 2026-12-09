@@ -9,6 +9,14 @@ const GiveLimit = require('../../models/funeconomy/giveLimit');
 const { limitsForLevel } = require('../giveLimits');
 const { dayNumber } = require('./daily')._internals;
 
+// Pesan limit: kalau sudah habis, singkat seperti OwO; kalau masih ada sisa, tampilkan sisanya.
+const sendLimitText = (left) => left <= 0
+    ? `you cannot send any more ${cfg.CASH_NAME} today.`
+    : `you can only send **${fmt(left)}** more ${cfg.CASH_NAME} today!`;
+const receiveLimitText = (targetName, left) => left <= 0
+    ? `**${targetName}** cannot receive any more ${cfg.CASH_NAME} today.`
+    : `**${targetName}** can only receive **${fmt(left)}** more ${cfg.CASH_NAME} today!`;
+
 module.exports = {
     name: 'give',
     aliases: ['send'],
@@ -58,10 +66,10 @@ module.exports = {
         const sendLeft = Math.max(0, sendLimit - senderUse.sent);
         const receiveLeft = Math.max(0, receiveLimit - targetUse.received);
         if (amount > sendLeft) {
-            return send(message, errorLine(name, `you can only send ${cfg.CASH_EMOJI} **${fmt(sendLeft)}** more ${cfg.CASH_NAME} today!`));
+            return send(message, errorLine(name, sendLimitText(sendLeft)));
         }
         if (amount > receiveLeft) {
-            return send(message, errorLine(name, `**${targetName}** can only receive ${cfg.CASH_EMOJI} **${fmt(receiveLeft)}** more ${cfg.CASH_NAME} today!`));
+            return send(message, errorLine(name, receiveLimitText(targetName, receiveLeft)));
         }
         // Konfirmasi dulu (seperti OwO): tombol Confirm / Cancel, hanya pengirim yang bisa menekan
         const checkE = emojis.get('check');
@@ -111,12 +119,12 @@ module.exports = {
                 ]);
                 const sLimit = limitsForLevel(sp?.level ?? 1).send;
                 const rLimit = limitsForLevel(tp?.level ?? 1).receive;
-                if (amount > Math.max(0, sLimit - su.sent)) return fail(`you can only send ${cfg.CASH_EMOJI} **${fmt(Math.max(0, sLimit - su.sent))}** more ${cfg.CASH_NAME} today!`);
-                if (amount > Math.max(0, rLimit - tu.received)) return fail(`**${targetName}** can only receive ${cfg.CASH_EMOJI} **${fmt(Math.max(0, rLimit - tu.received))}** more ${cfg.CASH_NAME} today!`);
-                if (!(await GiveLimit.reserve(senderId, 'sent', amount, sLimit, day2))) return fail('you reached your daily send limit!');
+                if (amount > Math.max(0, sLimit - su.sent)) return fail(sendLimitText(sLimit - su.sent));
+                if (amount > Math.max(0, rLimit - tu.received)) return fail(receiveLimitText(targetName, rLimit - tu.received));
+                if (!(await GiveLimit.reserve(senderId, 'sent', amount, sLimit, day2))) return fail(sendLimitText(0));
                 if (!(await GiveLimit.reserve(target.id, 'received', amount, rLimit, day2))) {
                     await GiveLimit.release(senderId, 'sent', amount, day2).catch(() => {});
-                    return fail(`**${targetName}** reached their daily receive limit!`);
+                    return fail(receiveLimitText(targetName, 0));
                 }
 
                 const undo = async () => {
