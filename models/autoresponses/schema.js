@@ -57,6 +57,9 @@ const autoResponderSchema = new mongoose.Schema({
     // false = balasan/tag dari autoresponder tidak memicu ping (reply ping dan mention dimatikan)
     ping: { type: Boolean, default: true },
 
+    // jeda sebelum membalas, dalam detik (0 = langsung)
+    delay: { type: Number, default: 0, min: 0, max: 300 },
+
     status: { type: Boolean, default: false }
 }, { timestamps: true });
 
