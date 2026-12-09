@@ -26,7 +26,7 @@ const {
     SeparatorSpacingSize,
     MessageFlags
 } = require('discord.js');
-const checkPermissions = require('../../utils/checkPermissions');
+const { isBotOwner } = require('../../utils/botOwnerOnly');
 const {
     createOrUpdateAutoResponder,
     deleteAutoResponder,
@@ -38,7 +38,6 @@ module.exports = {
     data: new SlashCommandBuilder()
         .setName('autoresponder')
         .setDescription('🤖 Manage AutoResponders.')
-        .setDefaultMemberPermissions(PermissionsBitField.Flags.ManageGuild)
 
         .addSubcommand(subcommand =>
             subcommand
@@ -134,8 +133,18 @@ module.exports = {
 
     async execute(interaction) {
         if (interaction.isCommand && interaction.isCommand()) {
-            if (!await checkPermissions(interaction)) return;
-            await interaction.deferReply();
+            // Hanya pemilik server, pemilik bot, dan yang punya izin Administrator
+            const allowed = isBotOwner(interaction)
+                || interaction.guild?.ownerId === interaction.user.id
+                || interaction.memberPermissions?.has(PermissionsBitField.Flags.Administrator);
+            if (!allowed) {
+                return interaction.reply({
+                    content: '❌ Only the server owner, members with the Administrator permission, or the bot owner can use this command.',
+                    flags: MessageFlags.Ephemeral
+                });
+            }
+            // Semua hasil hanya terlihat oleh yang menjalankan command
+            await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
             const subcommand = interaction.options.getSubcommand();
             const userId = interaction.user.id;
@@ -546,7 +555,7 @@ module.exports = {
 
             await interaction.reply({
                 components: [slashOnlyContainer],
-                flags: MessageFlags.IsComponentsV2
+                flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral
             });
         }
     }
