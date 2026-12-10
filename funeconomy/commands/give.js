@@ -146,7 +146,7 @@ module.exports = {
                     throw error;
                 }
                 return interaction.update({
-                    content: `${cfg.EMOJI.GIVE} | **${name}** sent ${cfg.CASH_EMOJI} **${fmt(amount)}** to **${targetName}**!`,
+                    content: `${cfg.EMOJI.GIVE} | **${name}** sent **${fmt(amount)} ${cfg.CASH_NAME}** to **${targetName}**!`,
                     embeds: [], components: [], allowedMentions: { parse: [] }
                 }).catch(() => {});
             } catch (error) {
