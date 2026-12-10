@@ -164,7 +164,8 @@ async function postBoard(message, game, client, opts = {}) {
         await sent.edit({ components: [] }).catch(() => {});
         return false;
     }
-    await retireOldMessage(client, game);
+    // Pesan lama dimatikan di belakang layar: tidak menahan lock pemain, supaya klik pertama di papan baru tidak ditolak.
+    retireOldMessage(client, game).catch((error) => console.error('[FUNECONOMY] Mines retire old message failed:', error));
     return true;
 }
 
@@ -259,6 +260,16 @@ function cacheSet(userId, game) {
     if (game && game.status === 'playing') gameCache.set(userId, { game, at: Date.now() });
 }
 
+/** Tunggu lock pemain sebentar (maks ~1 detik) alih-alih langsung menolak klik yang datang sesaat setelah game dimulai. */
+async function acquireWithWait(userId, maxMs = 1000) {
+    const end = Date.now() + maxMs;
+    for (;;) {
+        if (acquireGambleLock(userId)) return true;
+        if (Date.now() >= end) return false;
+        await new Promise((resolve) => setTimeout(resolve, 40));
+    }
+}
+
 async function handleButton(interaction) {
     const [, action, ownerId, rawIndex] = interaction.customId.split(':');
     if (!['tile', 'cash'].includes(action) || !ownerId) return;
@@ -269,7 +280,7 @@ async function handleButton(interaction) {
             flags: MessageFlags.Ephemeral
         });
     }
-    if (!acquireGambleLock(ownerId)) {
+    if (!(await acquireWithWait(ownerId))) {
         return interaction.reply({
             content: 'Your game is already processing an action. Try again in a moment.',
             flags: MessageFlags.Ephemeral
@@ -309,7 +320,7 @@ async function handleButton(interaction) {
                 interaction.__ack = interaction.deferUpdate();
                 interaction.__ack.catch(() => {});
             }
-        }, 1800);
+        }, 1500);
         let active = game.status === 'pending' ? await prepareGame(ownerId, game) : game;
         if (!active) {
             const failedGame = { ...game, status: 'lost', payout: 0 };
