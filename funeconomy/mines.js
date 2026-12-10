@@ -210,9 +210,27 @@ async function completeGame(game) {
     return finalGame;
 }
 
+// Klik tombol dijawab dengan SATU round trip (interaction.update) supaya terasa halus. Kalau proses lebih dari ~1,8 detik
+// (database lambat), klik di-acknowledge dulu (deferUpdate) supaya tidak kedaluwarsa, lalu pesan diedit.
+const isAcked = (interaction) => interaction.deferred || interaction.replied;
+
+async function respond(interaction, payload) {
+    if (interaction.__ack) await interaction.__ack.catch(() => {});
+    if (isAcked(interaction)) return interaction.editReply(payload);
+    interaction.__updating = true;
+    // Papan memakai Components V2, jadi flag-nya ikut dikirim saat memperbarui pesan
+    return interaction.update(payload.components?.length ? { ...payload, flags: MessageFlags.IsComponentsV2 } : payload);
+}
+
+async function ensureAck(interaction) {
+    if (isAcked(interaction)) return;
+    if (!interaction.__ack && !interaction.__updating) interaction.__ack = interaction.deferUpdate();
+    if (interaction.__ack) await interaction.__ack;
+}
+
 /** Balas dengan papan terbaru; kalau game sudah selesai, pesannya kadaluarsa (abu-abu) 10 menit lagi. */
 async function reply(interaction, game) {
-    const result = await interaction.editReply(boardMessageOptions(game));
+    const result = await respond(interaction, boardMessageOptions(game));
     if (TERMINAL_STATES.has(game.status)) {
         expiry.scheduleFinished(interaction.client, game, (g) => boardMessageOptions(g, { expired: true }));
     }
@@ -220,9 +238,9 @@ async function reply(interaction, game) {
 }
 
 async function sendCurrentBoard(interaction, game) {
-    if (!game) return interaction.editReply({ components: [] });
+    if (!game) return respond(interaction, { components: [] });
     if (TERMINAL_STATES.has(game.status)) game = await completeGame(game);
-    if (!game) return interaction.editReply({ components: [] });
+    if (!game) return respond(interaction, { components: [] });
     return reply(interaction, game);
 }
 
@@ -243,6 +261,7 @@ async function handleButton(interaction) {
         });
     }
 
+    let ackTimer = null;
     try {
         const game = await Mines.findOne({ userId: ownerId }).lean();
         if (!game) return interaction.update({ components: [] });
@@ -261,7 +280,7 @@ async function handleButton(interaction) {
 
         // Cadangan (mis. bot sempat mati sebelum sweeper jalan): game yang sudah 10 menit diam dikunci saat tombol ditekan.
         if (game.status === 'playing' && expiry.isIdle(game)) {
-            await interaction.deferUpdate();
+            await ensureAck(interaction);
             await Mines.updateOne({ _id: game._id, version: game.version }, { $set: { expiredMessageId: game.messageId } }, { timestamps: false });
             await interaction.editReply(boardMessageOptions(game, { expired: true }));
             return interaction.followUp({
@@ -270,7 +289,12 @@ async function handleButton(interaction) {
             });
         }
 
-        await interaction.deferUpdate();
+        ackTimer = setTimeout(() => {
+            if (!isAcked(interaction) && !interaction.__ack && !interaction.__updating) {
+                interaction.__ack = interaction.deferUpdate();
+                interaction.__ack.catch(() => {});
+            }
+        }, 1800);
         let active = game.status === 'pending' ? await prepareGame(ownerId, game) : game;
         if (!active) {
             const failedGame = { ...game, status: 'lost', payout: 0 };
@@ -287,6 +311,7 @@ async function handleButton(interaction) {
 
         if (action === 'cash') {
             if (active.revealed.length === 0) {
+                await ensureAck(interaction);
                 return interaction.followUp({
                     content: 'Reveal a gem before cashing out.',
                     flags: MessageFlags.Ephemeral
@@ -307,6 +332,7 @@ async function handleButton(interaction) {
 
         const index = Number(rawIndex);
         if (!Number.isInteger(index) || index < 0 || index >= BOARD_SIZE) {
+            await ensureAck(interaction);
             return interaction.followUp({ content: 'That tile is not valid.', flags: MessageFlags.Ephemeral });
         }
         if (active.revealed.includes(index)) return sendCurrentBoard(interaction, active);
@@ -344,7 +370,7 @@ async function handleButton(interaction) {
             const completed = await completeGame(updated);
             return reply(interaction, completed);
         }
-        return interaction.editReply(boardMessageOptions(updated));
+        return respond(interaction, boardMessageOptions(updated));
     } catch (error) {
         console.error('[FUNECONOMY] Mines button error:', error);
         const reply = {
@@ -357,6 +383,7 @@ async function handleButton(interaction) {
             await interaction.reply(reply).catch(() => {});
         }
     } finally {
+        if (ackTimer) clearTimeout(ackTimer);
         releaseGambleLock(ownerId);
     }
 }
