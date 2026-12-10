@@ -361,8 +361,11 @@ async function handleButton(interaction) {
             if (!finished) {
                 return sendCurrentBoard(interaction, await Mines.findOne({ userId: ownerId }).lean());
             }
-            const completed = await completeGame(finished);
-            return reply(interaction, completed);
+            // Kena bom: papan kalah langsung ditampilkan (tidak ada hadiah yang perlu dikreditkan). Pembersihan data game
+            // dilakukan sesudahnya supaya animasi loading di tombol tidak menunggu dua akses database tambahan.
+            const result = await reply(interaction, finished);
+            completeGame(finished).catch((error) => console.error('[FUNECONOMY] Mines loss cleanup failed:', error));
+            return result;
         }
 
         const revealed = [...active.revealed, index];
