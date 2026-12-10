@@ -90,7 +90,7 @@ module.exports = {
             embeds: [buildEmbed(0x7ab8f5)], components: [buildButtons(false)], allowedMentions: { parse: [] }
         });
 
-        const collector = prompt.createMessageComponentCollector({ time: 60000 });
+        const collector = prompt.createMessageComponentCollector({ time: 2 * 60 * 1000 });
         let finished = false;
         collector.on('collect', async (interaction) => {
             if (interaction.user.id !== senderId) {
@@ -156,9 +156,10 @@ module.exports = {
         });
         collector.on('end', (_collected, reason) => {
             if (reason === 'done') return;
+            // 2 menit tidak ditekan: embed jadi abu-abu dan tombol mati, tanpa teks di atas embed
             prompt.edit({
-                content: `${crossE} | **${name}** declined the transaction`,
-                embeds: [buildEmbed(0xff0000)], components: [buildButtons(true)], allowedMentions: { parse: [] }
+                content: '',
+                embeds: [buildEmbed(0x4f545c)], components: [buildButtons(true)], allowedMentions: { parse: [] }
             }).catch(() => {});
         });
     }
