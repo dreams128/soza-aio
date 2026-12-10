@@ -452,11 +452,26 @@ async function expireStaleRaces(client) {
 
 /* ---------- tombol Join ---------- */
 
-const ephemeral = (interaction, content) => interaction.reply({ content, flags: MessageFlags.Ephemeral });
+// Setelah tombol di-acknowledge (deferUpdate), balasan pribadi lewat followUp dan edit pesan lewat editReply.
+const isAcked = (interaction) => interaction.deferred || interaction.replied;
+const ephemeral = (interaction, content) => (isAcked(interaction)
+    ? interaction.followUp({ content, flags: MessageFlags.Ephemeral })
+    : interaction.reply({ content, flags: MessageFlags.Ephemeral }));
+const updateLobby = (interaction, payload) => (isAcked(interaction) ? interaction.editReply(payload) : interaction.update(payload));
 
 async function handleButton(interaction) {
     const [, action, raceId] = interaction.customId.split(':');
     if (!['join', 'start', 'cancel', 'leave'].includes(action) || !raceId) return;
+
+    // Join/Leave butuh beberapa kali akses database. Kalau ramai, bisa lewat 3 detik dan interaksi kedaluwarsa
+    // (Unknown interaction 10062), jadi tombol langsung di-acknowledge dulu sebelum apa pun diproses.
+    if (action === 'join' || action === 'leave') {
+        try {
+            await interaction.deferUpdate();
+        } catch {
+            return; // interaksi sudah kedaluwarsa; belum ada uang yang dipotong
+        }
+    }
 
     let race = null;
     try {
@@ -520,7 +535,7 @@ async function handleButton(interaction) {
         }
     }
 
-    await interaction.update(options(lobbyPayload(interaction.client, updated)));
+    await updateLobby(interaction, options(lobbyPayload(interaction.client, updated)));
     if (updated.players.length >= MAX_PLAYERS) {
         processRace(interaction.client, updated._id).catch((error) => console.error('[FUNECONOMY] Race start failed:', error));
     }
@@ -557,7 +572,7 @@ async function handleLeave(interaction, race) {
             schedule(interaction.client, updated);
         }
     }
-    await interaction.update(options(lobbyPayload(interaction.client, updated)));
+    await updateLobby(interaction, options(lobbyPayload(interaction.client, updated)));
 }
 
 /** Tombol Start / Cancel: hanya sponsor. */
