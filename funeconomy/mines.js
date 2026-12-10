@@ -244,6 +244,21 @@ async function sendCurrentBoard(interaction, game) {
     return reply(interaction, game);
 }
 
+// Cache papan terakhir per pemain, supaya klik kolom tidak perlu membaca database dulu (satu akses database lebih sedikit per klik).
+// Aman karena penulisan tetap memakai filter `version`: kalau cache sudah usang, penulisan gagal dan papan dibaca ulang dari database.
+const GAME_CACHE_TTL_MS = 5 * 60 * 1000;
+const gameCache = new Map(); // userId -> { game, at }
+
+function cacheGet(userId) {
+    const hit = gameCache.get(userId);
+    gameCache.delete(userId);
+    return hit && Date.now() - hit.at < GAME_CACHE_TTL_MS ? hit.game : null;
+}
+
+function cacheSet(userId, game) {
+    if (game && game.status === 'playing') gameCache.set(userId, { game, at: Date.now() });
+}
+
 async function handleButton(interaction) {
     const [, action, ownerId, rawIndex] = interaction.customId.split(':');
     if (!['tile', 'cash'].includes(action) || !ownerId) return;
@@ -263,7 +278,7 @@ async function handleButton(interaction) {
 
     let ackTimer = null;
     try {
-        const game = await Mines.findOne({ userId: ownerId }).lean();
+        const game = cacheGet(ownerId) || await Mines.findOne({ userId: ownerId }).lean();
         if (!game) return interaction.update({ components: [] });
         if (!game.messageId || game.messageId !== interaction.message.id) {
             return interaction.reply({
@@ -370,6 +385,7 @@ async function handleButton(interaction) {
             const completed = await completeGame(updated);
             return reply(interaction, completed);
         }
+        cacheSet(ownerId, updated);
         return respond(interaction, boardMessageOptions(updated));
     } catch (error) {
         console.error('[FUNECONOMY] Mines button error:', error);
@@ -390,6 +406,7 @@ async function handleButton(interaction) {
 
 async function startCommand(message, args, client) {
     if (!(await ensureRegistered(message, client))) return;
+    gameCache.delete(message.author.id);
 
     const userId = message.author.id;
     const name = displayName(message);
