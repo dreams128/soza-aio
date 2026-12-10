@@ -1,7 +1,7 @@
 // handlers/boostHandler.js
 const BoostSettings = require('../models/boost/BoostSettings');
 const BoosterRole = require('../models/boost/BoosterRole');
-const { EmbedBuilder } = require('discord.js');
+const { EmbedBuilder, MessageType } = require('discord.js');
 
 /**
  * Replace placeholders in text with actual values
@@ -61,12 +61,50 @@ async function handleBoostNotification(oldMember, newMember, isBoost) {
             )
             .setTimestamp();
 
-        await boostChannel.send({ embeds: [embed], allowedMentions: { parse: [] } });
+        // Boost dan boost dicabut: tag orangnya di atas embed (memicu notifikasi)
+        await boostChannel.send({
+            content: `<@${user.id}>`,
+            embeds: [embed],
+            allowedMentions: { users: [user.id] }
+        });
 
     } catch (error) {
         console.error('❌ Error in boost notification handler:', error);
     }
 }
+
+/**
+ * Dedupe antara dua sumber notifikasi boost:
+ * - guildMemberUpdate (hanya terpicu pada boost PERTAMA seseorang, karena premiumSince hanya berubah sekali)
+ * - pesan sistem Discord "just boosted the server" (terkirim untuk SETIAP boost, termasuk boost ke-2 dst dari orang yang sama)
+ * Setiap boost cukup diumumkan sekali, urutan datangnya dua sumber itu bisa terbalik.
+ */
+const BOOST_DEDUPE_MS = 30 * 1000;
+const boostSeen = new Map(); // `${guildId}:${userId}` -> { member: n, system: n, t: ms }
+
+function claimBoost(guildId, userId, source) {
+    const key = `${guildId}:${userId}`;
+    const now = Date.now();
+    let entry = boostSeen.get(key);
+    if (!entry || now - entry.t > BOOST_DEDUPE_MS) entry = { member: 0, system: 0, t: now };
+    const other = source === 'member' ? 'system' : 'member';
+    entry.t = now;
+    if (entry[other] > 0) {
+        entry[other]--; // sumber lain sudah mengumumkan boost ini
+        boostSeen.set(key, entry);
+        return false;
+    }
+    entry[source]++;
+    boostSeen.set(key, entry);
+    return true;
+}
+
+const BOOST_MESSAGE_TYPES = new Set([
+    MessageType.UserPremiumGuildSubscription,
+    MessageType.UserPremiumGuildSubscriptionTier1,
+    MessageType.UserPremiumGuildSubscriptionTier2,
+    MessageType.UserPremiumGuildSubscriptionTier3
+]);
 
 /**
  * Hapus custom role booster (kalau ada) saat boost dicabut atau orangnya keluar server.
@@ -93,8 +131,10 @@ module.exports = function boostHandler(client) {
             const newBoost = newMember.premiumSince;
 
             if (!oldBoost && newBoost) {
-                // User started boosting
-                await handleBoostNotification(oldMember, newMember, true);
+                // User started boosting (boost pertama; boost berikutnya lewat pesan sistem di bawah)
+                if (claimBoost(newMember.guild.id, newMember.id, 'member')) {
+                    await handleBoostNotification(oldMember, newMember, true);
+                }
             } else if (oldBoost && !newBoost) {
                 // User stopped boosting: custom role dihapus walau notifikasi boost dimatikan
                 await removeBoosterRole(newMember.guild, newMember.id);
@@ -103,6 +143,18 @@ module.exports = function boostHandler(client) {
 
         } catch (error) {
             console.error('❌ Error in boost handler:', error);
+        }
+    });
+
+    // Boost ke-2 dan seterusnya (atau 2 boost sekaligus) tidak mengubah premiumSince, jadi dibaca dari pesan sistem Discord
+    client.on('messageCreate', async (message) => {
+        try {
+            if (!message.guild || !BOOST_MESSAGE_TYPES.has(message.type)) return;
+            const user = message.author;
+            if (!user || !claimBoost(message.guild.id, user.id, 'system')) return;
+            await handleBoostNotification(null, { guild: message.guild, user }, true);
+        } catch (error) {
+            console.error('❌ Error in boost system message handler:', error);
         }
     });
 
