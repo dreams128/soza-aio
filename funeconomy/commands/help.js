@@ -28,15 +28,15 @@ function actionNames() {
 }
 const codes = (names) => names.map((n) => `\`${n}\``).join(' ');
 
+// Seperti OwO: teks pembuka di description, tiap kategori jadi field embed (judul biasa, emoji tampil besar).
 function commandList(p) {
-    const lines = [
-        'Here is the list of commands!',
-        `For more info on profile, use \`${p}help profile\``
-    ];
-    // Seperti OwO: judul kategori tebal biasa (tanpa ###) dengan satu baris kosong sebelum tiap kategori
-    for (const [emoji, title, names] of CATEGORIES) lines.push('', `**${emoji} ${title}**`, codes(names));
-    lines.push('', '**🤗 Actions**', codes(actionNames()), '-# Actions use the `soza` prefix, e.g. `soza hug @user`');
-    return lines.join('\n');
+    return ['Here is the list of commands!', `For more info on profile, use \`${p}help profile\``].join('\n');
+}
+
+function commandFields() {
+    const fields = CATEGORIES.map(([emoji, title, names]) => ({ name: `${emoji} ${title}`, value: codes(names) }));
+    fields.push({ name: '🤗 Actions', value: `${codes(actionNames())}\nActions use the \`soza\` prefix, e.g. \`soza hug @user\`` });
+    return fields;
 }
 
 // "shelp" menampilkan daftar command; "shelp profile" menampilkan bantuan profile. "shelp <lainnya>" tidak membalas.
@@ -46,12 +46,14 @@ module.exports = {
     alwaysOn: true,
     ignore: (args) => args.length > 0 && !Object.hasOwn(HELP, args[0].toLowerCase()),
     commandList,
+    commandFields,
     async execute(message, args, client) {
         if (!args.length) {
             return message.channel.send({
                 embeds: [{
                     author: { name: 'Command List', icon_url: message.author.displayAvatarURL({ extension: 'png', size: 64 }) },
                     description: commandList(cfg.PREFIX),
+                    fields: commandFields(),
                     color: 0x7ab8f5
                 }],
                 allowedMentions: { parse: [] }
