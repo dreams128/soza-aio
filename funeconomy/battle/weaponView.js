@@ -220,7 +220,7 @@ function sellOneMessage(ownerId, weapon, { disabled = false, color = EMBED_COLOR
 	// Gambar lewat URL emoji aplikasi (bukan lampiran), jadi tidak muncul dobel dan tetap ada setelah tombol dimatikan.
 	const thumbnail = emojiImageUrl(emojis.get('sell'), 256);
 	if (thumbnail) embed.thumbnail = { url: thumbnail };
-	const id = (action) => `${PREFIX}:${dismantle ? 'dw1' : 'sw1'}:${action}:${ownerId}:${weapon.uwid}`;
+	const id = (action) => `${PREFIX}:${dismantle ? 'dw1' : 'sw1'}:${action}:${ownerId}:${weapon.ruwid || weapon.uwid}`;
 	const row = new ActionRowBuilder().addComponents(
 		new ButtonBuilder().setCustomId(id('sell')).setLabel(dismantle ? 'Dismantle' : 'Sell').setEmoji(emojis.button(emojis.get('check'))).setStyle(ButtonStyle.Success).setDisabled(disabled),
 		new ButtonBuilder().setCustomId(id('cancel')).setLabel('Cancel').setEmoji(emojis.button(emojis.get('cross'))).setStyle(ButtonStyle.Danger).setDisabled(disabled)
