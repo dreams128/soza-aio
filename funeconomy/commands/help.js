@@ -12,7 +12,7 @@ const HELP = {
 
 // Daftar command ekonomi seperti `owo help`, hanya kategori yang ada di bot ini.
 const CATEGORIES = [
-    ['🏅', 'Rankings', ['lb', 'my']],
+    ['🏅', 'Rankings', ['leaderboard', 'my']],
     ['💰', 'Economy', ['cash', 'give', 'daily', 'quest', 'checklist', 'shop', 'buy', 'drop', 'pickup']],
     ['🌱', 'Animals', [
         'zoo', 'hunt', 'sell', 'sacrifice', 'battle', 'inv', 'equip', 'autohunt', 'dex', 'lootbox', 'crate', 'floot',

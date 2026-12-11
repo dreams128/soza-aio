@@ -9,7 +9,7 @@ const err = (message, name, text) => sendTemporaryError(message, `**🚫 | ${nam
 
 module.exports = {
     name: 'lootbox',
-    aliases: ['box', 'lootboxes'],
+    aliases: ['box', 'lootboxes', 'lb'],
     async execute(message, args) {
         const userId = message.author.id;
         const name = displayName(message);
@@ -29,7 +29,7 @@ module.exports = {
             single = false;
             if (count <= 0) return err(message, name, 'you need to open at least one silly!');
         } else if (arg) {
-            return err(message, name, 'the correct command is `slootbox {count|all}`!');
+            return err(message, name, 'the correct command is `slb {count|all}`!');
         }
 
         if (onCooldown(message, 'lootbox')) return;

@@ -27,7 +27,7 @@ module.exports = {
             single = false;
             if (count <= 0) return err(message, name, 'you need to open at least one silly!');
         } else if (arg) {
-            return err(message, name, 'the correct command is `sfloot {count|all}`!');
+            return err(message, name, 'the correct command is `slb f {count|all}`!');
         }
 
         if (onCooldown(message, 'lootbox')) return;

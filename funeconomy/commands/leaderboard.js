@@ -6,15 +6,15 @@ const leaderboard = require('../leaderboardView');
 
 // Leaderboard cash ala OwO. Contoh: slb | slb global
 module.exports = {
-    name: 'lb',
-    aliases: ['leaderboard', 'rank', 'ranking'],
+    name: 'leaderboard',
+    aliases: ['rank', 'ranking'],
     async execute(message, args, client) {
         const name = displayName(message);
         let scope = cfg.RANK.DEFAULT_SCOPE;
         for (const raw of args) {
             const token = raw.toLowerCase();
             if (token === 'global' || token === 'g') scope = 'global';
-            else return send(message, errorLine(name, `wrong arguments! Usage: \`${cfg.PREFIX}lb [global]\``));
+            else return send(message, errorLine(name, `wrong arguments! Usage: \`${cfg.PREFIX}leaderboard [global]\``));
         }
         if (onCooldown(message, 'lb')) return;
 

@@ -15,6 +15,8 @@ module.exports = {
     async execute(message, args) {
         const userId = message.author.id;
         const name = displayName(message);
+        // "swc b" / "swc boss" (+ jumlah atau all) membuka boss crate, sama seperti "sbosscrate"
+        if (['b', 'boss'].includes((args[0] || '').toLowerCase())) return require('./bosscrate').execute(message, args.slice(1));
         let count = 1;
         if (args[0] && args[0].toLowerCase() === 'all') {
             const doc = await crateDb.getCrate(userId);
