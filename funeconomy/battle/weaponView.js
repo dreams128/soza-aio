@@ -186,12 +186,12 @@ function sellMessage(ownerId, rankIndex, weapons, { disabled = false, color = EM
 	const rankEmoji = weapons[0]?.rank?.emoji || WeaponInterface.ranks[rankIndex][2] || '';
 	const price = weapons.length * (dismantle ? weaponDb.SHARD_PRICES : weaponDb.SELL_PRICES)[rankName];
 	const currency = dismantle ? `${emojis.shard()} Weapon Shards` : `${cfg.CASH_EMOJI} Cash`;
-	const shown = weapons.slice(0, 5).map((w) => `-# ${w.emoji} \`${w.uwid}\` \`${w.avgQuality}%\` ${w.name}`);
+	const shown = weapons.slice(0, 5).map((w) => `-# ${w.emoji} \`${w.uwid}\` \`${w.avgQuality}%\` **${w.name}**`);
 	let description;
 	if (result) description = result;
 	else {
 		description = `**Are you sure you want to ${dismantle ? 'dismantle' : 'sell'} ${weapons.length} ${rankEmoji} ${rankName} weapons for ${price.toLocaleString('en-US')} ${currency}?**\n\n${shown.join('\n')}`;
-		if (weapons.length > shown.length) description += `\n-# ...and ${weapons.length - shown.length} more weapons`;
+		if (weapons.length > shown.length) description += `\n-# ...and **${weapons.length - shown.length}** more weapons`;
 		if (weapons.some((w) => w.bossKey)) description += '\n\n⚠️ **Warning:** Some of these weapons are Boss Weapons.';
 	}
 	const embed = { color, description };
@@ -214,7 +214,7 @@ function sellOneMessage(ownerId, weapon, { disabled = false, color = EMBED_COLOR
 	const dismantle = mode === 'dismantle';
 	const price = (dismantle ? weaponDb.SHARD_PRICES : weaponDb.SELL_PRICES)[weapon.rank.name];
 	const currency = dismantle ? `${emojis.shard()} Weapon Shards` : `${cfg.CASH_EMOJI} Cash`;
-	let description = `**Are you sure you want to ${dismantle ? 'dismantle' : 'sell'} 1 ${weapon.rank.emoji} weapon for ${price.toLocaleString('en-US')} ${currency}?**\n\n-# ${weapon.emoji} \`${weapon.uwid}\` \`${weapon.avgQuality}%\` ${weapon.name}`;
+	let description = `**Are you sure you want to ${dismantle ? 'dismantle' : 'sell'} 1 ${weapon.rank.emoji} weapon for ${price.toLocaleString('en-US')} ${currency}?**\n\n-# ${weapon.emoji} \`${weapon.uwid}\` \`${weapon.avgQuality}%\` **${weapon.name}**`;
 	if (weapon.bossKey) description += '\n\n⚠️ **Warning:** This weapon is a Boss Weapon.';
 	const embed = { color, description };
 	// Gambar lewat URL emoji aplikasi (bukan lampiran), jadi tidak muncul dobel dan tetap ada setelah tombol dimatikan.
