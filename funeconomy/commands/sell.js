@@ -123,5 +123,5 @@ module.exports = {
         }
         return send(message, `**🔪 | ${name}** sold **${parsed.animal.uni}x${result.sold}** for a total of **${cfg.CASH_EMOJI} ${fmt(result.total)}**`);
     },
-    _internals: { sellAnimal, sellRanks }
+    _internals: { sellAnimal, sellRanks, expireSellButtons }
 };
