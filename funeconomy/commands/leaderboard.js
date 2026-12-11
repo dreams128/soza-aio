@@ -14,7 +14,7 @@ module.exports = {
         for (const raw of args) {
             const token = raw.toLowerCase();
             if (token === 'global' || token === 'g') scope = 'global';
-            else return send(message, errorLine(name, `wrong arguments! Usage: \`${cfg.PREFIX}leaderboard [global]\``));
+            else return send(message, errorLine(name, `wrong arguments! Usage: \`${cfg.PREFIX}rank [global]\``));
         }
         if (onCooldown(message, 'lb')) return;
 
