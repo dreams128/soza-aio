@@ -34,8 +34,8 @@ function commandList(p) {
 }
 
 function commandFields() {
-    const fields = CATEGORIES.map(([emoji, title, names]) => ({ name: `${emoji} ${title}`, value: codes(names) }));
-    fields.push({ name: '🤗 Actions', value: `${codes(actionNames())}\nActions use the \`soza\` prefix, e.g. \`soza hug @user\`` });
+    const fields = CATEGORIES.map(([emoji, title, names]) => ({ name: `${emoji} ${title}`, value: `-# ${codes(names)}` }));
+    fields.push({ name: '🤗 Actions', value: `-# ${codes(actionNames())}\n-# Actions use the \`soza\` prefix, e.g. \`soza hug @user\`` });
     return fields;
 }
 
