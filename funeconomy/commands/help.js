@@ -33,9 +33,9 @@ function commandList(p) {
         'Here is the list of commands!',
         `For more info on profile, use \`${p}help profile\``
     ];
-    // Seperti OwO: judul kategori berukuran heading, dengan jarak kosong sebelum tiap kategori
-    for (const [emoji, title, names] of CATEGORIES) lines.push('', `### ${emoji} ${title}`, codes(names));
-    lines.push('', '### 🤗 Actions', codes(actionNames()), '-# Actions use the `soza` prefix, e.g. `soza hug @user`');
+    // Seperti OwO: judul kategori berukuran heading (### sudah memberi jarak sendiri, tanpa baris kosong tambahan)
+    for (const [emoji, title, names] of CATEGORIES) lines.push(`### ${emoji} ${title}`, codes(names));
+    lines.push('### 🤗 Actions', codes(actionNames()), '-# Actions use the `soza` prefix, e.g. `soza hug @user`');
     return lines.join('\n');
 }
 
