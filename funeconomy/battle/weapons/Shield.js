@@ -34,6 +34,9 @@ module.exports = class Shield extends WeaponInterface {
 		/* No mana */
 		if (animal.stats.wp[0] < this.manaCost) return;
 
+		/* Defense Buff: tidak bisa dipasang kalau sudah punya defense buff lain, jadi tidak memakai WP */
+		if (require('../buffs/Taunt.js').hasOtherDefenseBuff(animal)) return;
+
 		/* check if we already have the buff or not */
 		for (let i in animal.buffs) if (animal.buffs[i].id == this.buffList[0]) return;
 
