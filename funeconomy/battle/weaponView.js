@@ -121,17 +121,8 @@ function describeWeapon(weapon, { footer } = {}) {
 	desc += `**Wear:** \`${weapon.wearName?.toUpperCase()}\`\n`;
 	if (weapon.bossKey) desc += '**Type:** `BOSS`\n';
 	if (weapon.hasTakedownTracker) desc += `**Kills:** \`${Number(weapon.kills).toLocaleString('en-US')}\`\n`;
-	desc += `**WP Cost:** ${Math.ceil(weapon.manaCost)} ${WeaponInterface.wpEmoji}`;
-	desc += `\n**Description:** ${weapon.desc}\n`;
-	if (weapon.buffList.length > 0) {
-		desc += '\n';
-		for (const buff of weapon.getBuffs()) desc += `${buff.emoji} **${buff.name}** - ${buff.desc}\n`;
-	}
-	if (weapon.passives.length <= 0) desc += '\n**Passives:** None';
-	for (const passive of weapon.passives) {
-		desc += `\n${passive.emoji} **${passive.name}** - ${passive.desc}`;
-		if (passive.extraDesc) desc += `\n${passive.extraDesc.split('\n').map((l) => `> ${l}`).join('\n')}`;
-	}
+	desc += `**Weapon Cost:** ${Math.ceil(weapon.manaCost)} ${WeaponInterface.wpEmoji}\n\n`;
+	desc += descriptionLines(weapon).join('\n');
 	return { description: desc, footer };
 }
 
@@ -155,11 +146,33 @@ const polish = (t) => String(t || '')
 	.replace(`${WeaponInterface.magEmoji}MAG dmg`, 'magical damage');
 
 /* Catatan di bawah buff tertentu (id buff -> teks), tampil sebagai baris kecil dengan ikon shield. */
-const BUFF_NOTES = { 1: 'Cannot be applied if the animal already has a defense buff.' };
+const DEFENSE_NOTE = 'Cannot be applied if the animal already has a defense buff.';
+const BUFF_NOTES = { 1: DEFENSE_NOTE, 4: DEFENSE_NOTE, 20: DEFENSE_NOTE }; // Taunt, Defense Up, Thorn Tether
 /* Deskripsi senjata yang berbeda dari statDesc bawaan (id senjata -> fungsi) */
 const WEAPON_DESC = {
 	5: (weapon) => `At the start of the turn, apply ${weapon.getBuffs()[0]?.emoji || ''} **Taunt** to your animal for 2 turns.`
 };
+
+/* Bagian Description (deskripsi, buff, passive) gaya OwO; dipakai detail senjata dan perbandingan reroll. */
+function descriptionLines(weapon) {
+	const lines = [
+		'__**Description**__',
+		WEAPON_DESC[weapon.id] ? WEAPON_DESC[weapon.id](weapon) : sentence(weapon.desc)
+	];
+	for (const buff of weapon.getBuffs()) {
+		let desc = String(buff.desc).split('\n')[0]; // baris catatan Defense Buff bawaan (Thorn Tether) diganti catatan di bawah
+		if (buff.id === 1) desc = desc.replace(/\*\*([\d.]+)\*\*%/, '**-$1%**');
+		lines.push(`> ${buff.emoji} __**${buff.name}**__ - ${sentence(desc)}`);
+		if (BUFF_NOTES[buff.id]) lines.push('> \u200b', `> -# • ${emojis.get('shield')} **Defense Buff** - ${BUFF_NOTES[buff.id]}`);
+	}
+	if (weapon.passives.length) lines.push('');
+	else lines.push('', '**Passives:** None');
+	for (const passive of weapon.passives) {
+		lines.push(`${passive.emoji} __**${passive.name}**__ - ${sentence(polish(passive.desc))}`);
+		if (passive.extraDesc) lines.push(passive.extraDesc.split('\n').map((l) => `> ${l}`).join('\n'));
+	}
+	return lines;
+}
 
 /* Satu blok senjata untuk perbandingan reroll, format seperti OwO. */
 function rerollBlock(title, weapon) {
@@ -170,20 +183,8 @@ function rerollBlock(title, weapon) {
 		`**Wear:** \`${weapon.wearName?.toUpperCase()}\``,
 		`**Weapon Cost:** ${Math.ceil(weapon.manaCost)} ${WeaponInterface.wpEmoji}`,
 		'',
-		'__**Description**__',
-		WEAPON_DESC[weapon.id] ? WEAPON_DESC[weapon.id](weapon) : sentence(weapon.desc)
+		...descriptionLines(weapon)
 	];
-	for (const buff of weapon.getBuffs()) {
-		let desc = buff.desc;
-		if (buff.id === 1) desc = desc.replace(/\*\*([\d.]+)\*\*%/, '**-$1%**');
-		lines.push(`> ${buff.emoji} __${buff.name}__ - ${sentence(desc)}`);
-		if (BUFF_NOTES[buff.id]) lines.push('> ​', `> -# • ${emojis.get('shield')} **Defense Buff** - ${BUFF_NOTES[buff.id]}`);
-	}
-	if (weapon.passives.length) lines.push('');
-	for (const passive of weapon.passives) {
-		lines.push(`${passive.emoji} __${passive.name}__ - ${sentence(polish(passive.desc))}`);
-		if (passive.extraDesc) lines.push(passive.extraDesc.split('\n').map((l) => `> ${l}`).join('\n'));
-	}
 	return lines.join('\n');
 }
 
