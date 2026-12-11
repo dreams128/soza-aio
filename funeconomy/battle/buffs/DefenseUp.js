@@ -19,7 +19,7 @@ module.exports = class defenseUp extends BuffInterface {
 	// Override
 	bind(animal, duration, tags) {
 		// Defense Buff: tidak bisa dipasang kalau hewan sudah punya Defense Buff lain (Thorn Tether)
-		if (animal.buffs.some((b) => b.id == 20 && !b.markedForDeath)) return;
+		if (animal.buffs.some((b) => (b.id == 20 || b.id == 1) && !b.markedForDeath)) return; // Thorn Tether / Taunt
 		for (let i in animal.buffs) {
 			if (animal.buffs[i].id == this.id) {
 				animal.buffs[i].duration += duration;

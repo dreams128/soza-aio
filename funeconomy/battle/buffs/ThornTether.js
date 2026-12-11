@@ -9,7 +9,7 @@ const WeaponInterface = require('../WeaponInterface.js');
 const Logs = require('../util/logUtil.js');
 
 /* Id buff yang termasuk "Defense Buff": tidak bisa dipasang kalau hewan sudah punya salah satunya. */
-const DEFENSE_BUFFS = [4, 20];
+const DEFENSE_BUFFS = [1, 4, 20]; // Taunt, Defense Up, Thorn Tether
 
 /* Dari Briar-Heart Staff: pemilik weapon menanggung sebagian damage yang diterima hewan ini, tapi juga mengambil sebagian heal dan replenish-nya. */
 module.exports = class ThornTether extends BuffInterface {

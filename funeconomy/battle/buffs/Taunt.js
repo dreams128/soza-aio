@@ -6,7 +6,7 @@
 const BuffInterface = require('../BuffInterface.js');
 const Logs = require('../util/logUtil.js');
 
-module.exports = class Taunt extends BuffInterface {
+const Taunt = class Taunt extends BuffInterface {
 	init() {
 		this.id = 1;
 		this.name = 'Taunt';
@@ -15,6 +15,17 @@ module.exports = class Taunt extends BuffInterface {
 		this.statDesc =
 			'Taunts the enemy team and forces all opponents to attack this animal. Reduces incoming damage by **?**%';
 		this.qualityList = [[30, 50]];
+	}
+
+	// Defense Buff: tidak bisa dipasang kalau hewan sudah punya Defense Buff lain (Defense Up, Thorn Tether)
+	static hasOtherDefenseBuff(animal) {
+		return animal.buffs.some((b) => !b.markedForDeath && b.id !== 1 && [4, 20].includes(b.id));
+	}
+
+	// Override
+	bind(animal, duration, tags) {
+		if (Taunt.hasOtherDefenseBuff(animal)) return;
+		super.bind(animal, duration, tags);
 	}
 
 	enemyChooseAttack(animal, _attacker, _ally, _enemy) {
@@ -31,3 +42,5 @@ module.exports = class Taunt extends BuffInterface {
 		return logs;
 	}
 };
+
+module.exports = Taunt;
