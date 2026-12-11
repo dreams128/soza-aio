@@ -152,7 +152,7 @@ async function handleButton(interaction) {
     const [, , ownerId, scope, pageRaw] = interaction.customId.split(':');
     if (interaction.user.id !== ownerId) {
         return interaction.reply({
-            content: `${cfg.EMOJI.ERROR} | This leaderboard isn't yours! Use \`${cfg.PREFIX}leaderboard\` to open your own.`,
+            content: `${cfg.EMOJI.ERROR} | This leaderboard isn't yours! Use \`${cfg.PREFIX}rank\` to open your own.`,
             flags: MessageFlags.Ephemeral
         });
     }
