@@ -12,7 +12,7 @@ const HELP = {
 
 // Daftar command ekonomi seperti `owo help`, hanya kategori yang ada di bot ini.
 const CATEGORIES = [
-    ['🏅', 'Rankings', ['leaderboard', 'my']],
+    ['🏅', 'Rankings', ['rank', 'my']],
     ['💰', 'Economy', ['cash', 'give', 'daily', 'quest', 'checklist', 'shop', 'buy', 'drop', 'pickup']],
     ['🌱', 'Animals', [
         'zoo', 'hunt', 'sell', 'sacrifice', 'battle', 'inv', 'equip', 'autohunt', 'dex', 'lootbox', 'crate', 'floot',
@@ -33,9 +33,9 @@ function commandList(p) {
         'Here is the list of commands!',
         `For more info on profile, use \`${p}help profile\``
     ];
-    // Judul kategori tebal biasa (bukan ### yang besar) supaya rapat seperti OwO
-    for (const [emoji, title, names] of CATEGORIES) lines.push(`**${emoji} ${title}**`, codes(names));
-    lines.push('**🤗 Actions**', codes(actionNames()), '-# Actions use the `soza` prefix, e.g. `soza hug @user`');
+    // Seperti OwO: judul kategori berukuran heading, dengan jarak kosong sebelum tiap kategori
+    for (const [emoji, title, names] of CATEGORIES) lines.push('', `### ${emoji} ${title}`, codes(names));
+    lines.push('', '### 🤗 Actions', codes(actionNames()), '-# Actions use the `soza` prefix, e.g. `soza hug @user`');
     return lines.join('\n');
 }
 
