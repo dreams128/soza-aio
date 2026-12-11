@@ -254,7 +254,7 @@ async function startReroll(userId, uwid, type, { free = false } = {}) {
 	const doc = await getWeaponDoc(uwid, userId);
 	const weapon = parseWeapon(doc);
 	if (!weapon) return { error: 'missing' };
-	if (weapon.unsellable || weapon.disableRR) return { error: 'disabled' };
+	if (weapon.unsellable || weapon.disableRR || weapon.bossKey) return { error: 'disabled' };
 	let paid = null;
 	if (!free) {
 		paid = await Crate.findOneAndUpdate(
