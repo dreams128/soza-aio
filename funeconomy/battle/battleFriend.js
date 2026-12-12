@@ -157,12 +157,15 @@ async function handleButton(interaction) {
 		if (user.id !== receiverId) {
 			return interaction.reply({ content: `${cfg.EMOJI.ERROR} | The opponent must accept the battle.`, flags: MessageFlags.Ephemeral });
 		}
-		// Battle dimainkan dan digambar dulu (bisa >3 detik), jadi tombol harus dijawab di awal supaya
-		// Discord tidak menampilkan "didn't respond in time" walaupun battlenya sudah muncul.
-		await interaction.deferUpdate().catch(() => {});
+		// Embed langsung berubah saat Accept ditekan (ini juga menjawab tombol dalam 3 detik); battle dimainkan sesudahnya.
+		// Kalau ternyata gagal (mis. tim belum siap), embed dikembalikan seperti semula.
+		await interaction.update({ embeds: [{ ...base, color: 0x00ff00, footer: { text: 'The battle was accepted!' } }], components: buttons(senderId, receiverId, true) }).catch(() => {});
 		const error = await accept({ guild: interaction.guild, channel: interaction.channel, acceptor: user, client: interaction.client });
-		if (error) return interaction.followUp({ content: `${cfg.EMOJI.ERROR} | ${error}`, flags: MessageFlags.Ephemeral }).catch(() => {});
-		return interaction.editReply({ embeds: [{ ...base, color: 0x00ff00, footer: { text: 'The battle was accepted!' } }], components: buttons(senderId, receiverId, true) }).catch(() => {});
+		if (error) {
+			await interaction.editReply({ embeds: [base], components: buttons(senderId, receiverId, false) }).catch(() => {});
+			return interaction.followUp({ content: `${cfg.EMOJI.ERROR} | ${error}`, flags: MessageFlags.Ephemeral }).catch(() => {});
+		}
+		return;
 	}
 
 	const result = await decline({ user, client: interaction.client });
