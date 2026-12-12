@@ -6,7 +6,7 @@ const {
 const Economy = require('../../models/funeconomy/economy');
 const cfg = require('../../funeconomy/config');
 
-const MAX_GRANT = 100_000_000_000; // 100 miliar per pakai
+const MAX_GRANT = Number.MAX_SAFE_INTEGER; // 9.007.199.254.740.991 (sekitar 9 kuadriliun), batas angka aman di JavaScript/Discord
 
 function money(value) {
     return `${cfg.CASH_EMOJI} ${Math.floor(value || 0).toLocaleString('en-US')} ${cfg.CASH_NAME}`;
