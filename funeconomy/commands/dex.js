@@ -243,6 +243,9 @@ module.exports = {
         ].filter((l) => l !== null);
         const text = lines.slice(2).join('\n');
         if (!canEmbed(message)) return send(message, lines.join('\n'));
-        return sendEmbed(message, { title: `${animal.uni} ${animal.name}`, description: `*${animal.desc}*\n${text}`, color: EMBED_COLOR });
+        // Gambar besar di kanan: emoji hewan (kustom/animasi) kalau sudah diunggah
+        const em = /^<(a?):\w+:(\d+)>$/.exec(String(animal.uni || ''));
+        const thumbnail = em ? { url: `https://cdn.discordapp.com/emojis/${em[2]}.${em[1] ? 'gif' : 'png'}?size=128` } : undefined;
+        return sendEmbed(message, { title: `${animal.uni} ${animal.name}`, description: `*${animal.desc}*\n${text}`, color: EMBED_COLOR, ...(thumbnail ? { thumbnail } : {}) });
     }
 };
