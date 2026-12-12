@@ -3,11 +3,11 @@ const { fmt, displayName, send, sendEmbed, canEmbed, sendTemporaryError, onCoold
 const emojis = require('../customEmoji');
 const { EMBED_COLOR } = require('../battle/battleDisplay');
 const cooldown = require('../cooldown');
-const { RANKS } = require('../zoo/data');
+const { RANKS, ANIMALS } = require('../zoo/data');
 const { findAnimal } = require('../zoo/data');
 const { getAnimalDoc } = require('../zoo/zooDb');
 const WeaponInterface = require('../battle/WeaponInterface');
-const { classOf, weaponIdsFor } = require('../battle/animalClass');
+const { classOf, weaponIdsFor, CLASSES } = require('../battle/animalClass');
 
 const err = (message, name, text) => sendTemporaryError(message, `**🚫 | ${name}**, ${text}`);
 
@@ -32,14 +32,111 @@ function weaponLine(animal) {
     return ids.length > 3 ? `${shown} + ${ids.length - 3} more` : shown;
 }
 
+
+/* ---------- sdex untuk weapon ---------- */
+
+const GENERIC_WORDS = new Set(['staff', 'rune', 'the', 'of', 'orb', 'wand']);
+/* Alias tambahan per id weapon (selain nama lengkap dan kata dalam namanya) */
+const EXTRA_ALIASES = { 5: ['shield'], 1: ['sword', 'gs'], 8: ['dagger', 'pd'], 3: ['bow'], 24: ['xbow'], 29: ['arbiter'] };
+/* Pasif yang cocok per class hewan/weapon (id pasif, urut dari yang paling cocok) */
+const PASSIVE_PICKS = {
+    Tank: [5, 6, 3, 8, 15, 11, 24, 25, 4, 29],
+    Warrior: [1, 12, 22, 18, 26, 23, 7, 27, 28, 3],
+    Mage: [2, 27, 12, 9, 4, 16, 13, 10, 30, 29],
+    Support: [2, 4, 16, 9, 19, 15, 3, 17, 12, 10]
+};
+const norm = (t) => String(t || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+
+/** Daftar [id, class instance kosong, alias[]] semua weapon biasa (bukan versi boss). */
+function weaponIndex() {
+    const out = [];
+    for (const [id, W] of Object.entries(WeaponInterface.weapons)) {
+        if (Number(id) >= WeaponInterface.BOSS_OFFSET) continue;
+        const w = new W(null, null, true);
+        const words = String(w.name).toLowerCase().replace(/'s\b/g, '').split(/[^a-z0-9]+/).filter((x) => x.length >= 4 && !GENERIC_WORDS.has(x));
+        out.push({ id: Number(id), w, aliases: [norm(w.name), ...words, ...(EXTRA_ALIASES[id] || [])] });
+    }
+    return out;
+}
+
+/** Cari weapon dari teks (nama, kata dalam nama, alias). Return { weapon } | { ambiguous: [nama] } | null */
+function findWeapon(text) {
+    const q = norm(text);
+    if (!q) return null;
+    const index = weaponIndex();
+    const exact = index.filter((e) => e.aliases.includes(q) || norm(e.w.name) === q);
+    if (exact.length === 1) return { weapon: exact[0] };
+    if (exact.length > 1) return { ambiguous: exact.map((e) => e.w.name) };
+    return null;
+}
+
+const ellipsisList = (items, max) => (items.length > max ? `${items.slice(0, max).join('/')} + ${items.length - max} more` : items.join('/'));
+
+function buffLine(buffId) {
+    const B = WeaponInterface.allBuffs[buffId];
+    if (!B) return null;
+    const b = new B(null, null, null, true);
+    // Taunt: tampilkan rentang nilai, mis. "-30-50%"
+    const range = (b.qualityList?.[0] || []).join('-');
+    let desc = String(b.statDesc || '').replace('**?**%', range ? `**${buffId === 1 ? '-' : ''}${range}%**` : '**?**%');
+    if (!/[.!?]$/.test(desc)) desc += '.';
+    const lines = [`> ${b.emoji} __**${b.name}**__ - ${desc}`];
+    if ([1, 4, 20].includes(Number(buffId))) {
+        lines.push('> ​', `> -# • ${emojis.get('shield')} **Defense Buff** - Cannot be applied if the animal already has a defense buff.`);
+    }
+    return lines.join('\n');
+}
+
+async function weaponDex(message, found) {
+    const { id, w, aliases } = found.weapon;
+    const [hi, lo] = w.manaRange || [];
+    const classes = Object.keys(CLASSES).filter((c) => CLASSES[c].includes(id));
+    const animals = Object.values(ANIMALS).filter((a) => classes.includes(classOf(a)));
+    // Pasif yang cocok untuk weapon ini (sesuai class, dan masih termasuk pasif yang bisa muncul di weapon itu): emoji polos (tanpa bingkai rarity)
+    const available = new Set((w.availablePassives || []).map(Number));
+    const picks = [...new Set(classes.flatMap((c) => PASSIVE_PICKS[c] || []))].filter((pid) => available.has(pid));
+    const passiveIcons = picks.map((pid) => {
+        const P = WeaponInterface.allPassives[pid];
+        if (!P) return null;
+        const pi = new P(null, true);
+        return emojis.gear('p', P.name, pid) || pi.emojis?.[0] || null;
+    }).filter(Boolean);
+    const desc = String(w.statDesc || w.basicDesc || '').trim();
+    const lines = [
+        hi !== undefined ? `**Weapon Cost:** ${hi}-${lo} ${WeaponInterface.wpEmoji}` : null,
+        `**Description:** ${desc}${/[.!?]$/.test(desc) ? '' : '.'}`,
+        ...(w.buffList || []).map(buffLine).filter(Boolean),
+        '',
+        '**Recommendations**',
+        classes.length ? `**Class:** ${classes.join(', ')}` : null,
+        animals.length ? `**Animals:** ${ellipsisList(animals.map((a) => a.uni), 24)}` : null,
+        passiveIcons.length ? `**Passives:** ${ellipsisList(passiveIcons, 24)}` : null,
+        '',
+        `-# Aliases: ${[...new Set(aliases.filter((a) => a !== norm(w.name)))].join(', ') || 'None'}`
+    ].filter((l) => l !== null);
+    const title = `${weaponEmoji(id)} ${w.name} (${id})`;
+    if (!canEmbed(message)) return send(message, `**${title}**\n${lines.join('\n')}`);
+    return sendEmbed(message, { title, description: lines.join('\n'), color: EMBED_COLOR });
+}
+
 module.exports = {
     name: 'dex',
     aliases: ['od', 'owodex'],
     async execute(message, args) {
         const name = displayName(message);
-        if (args.length !== 1) return err(message, name, 'the correct command is `sdex {animal}`!');
-        const animal = findAnimal(args[0]);
-        if (!animal) return err(message, name, 'I could not find that animal in your zoo!');
+        if (!args.length) return err(message, name, 'the correct command is `sdex {animal|weapon}`!');
+        const animal = args.length === 1 ? findAnimal(args[0]) : null;
+        if (!animal) {
+            // Bukan hewan: coba cari weapon (boleh lebih dari satu kata, mis. "defender's aegis")
+            const found = findWeapon(args.join(' '));
+            if (found?.weapon) {
+                if (onCooldown(message, 'owodex')) return;
+                cooldown.start('owodex', message.author.id);
+                return weaponDex(message, found);
+            }
+            if (found?.ambiguous) return err(message, name, `that matches several weapons: ${found.ambiguous.join(', ')}. Please be more specific!`);
+            return err(message, name, args.length === 1 ? 'I could not find that animal or weapon!' : 'the correct command is `sdex {animal|weapon}`!');
+        }
         const doc = await getAnimalDoc(message.author.id, animal.key);
         if (!doc) return err(message, name, 'I could not find that animal in your zoo!');
 
