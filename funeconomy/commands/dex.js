@@ -101,7 +101,14 @@ async function weaponDex(message, found) {
         const pi = new P(null, true);
         return emojis.gear('p', P.name, pid) || pi.emojis?.[0] || null;
     }).filter(Boolean);
-    const desc = String(w.statDesc || w.basicDesc || '').trim();
+    // Isi "?" dengan rentang bawaan weapon (mis. 35-55), bukan tanda tanya
+    const ranges = (w.qualityList || []).map((q) => q.join('-'));
+    let qi = 0;
+    const desc = String(w.statDesc || w.basicDesc || '').replace(/\?/g, () => ranges[qi++] ?? '?').trim();
+    // Gambar besar di kanan: ikon inventory (tanpa bingkai rarity), cadangan ikon w_
+    const bigEmoji = emojis.gear('wi', w.constructor.name, id) || emojis.gear('w', w.constructor.name, id);
+    const bigId = /^<a?:\w+:(\d+)>$/.exec(String(bigEmoji || ''))?.[1];
+    const thumbnail = bigId ? { url: `https://cdn.discordapp.com/emojis/${bigId}.png?size=128` } : undefined;
     const lines = [
         hi !== undefined ? `**Weapon Cost:** ${hi}-${lo} ${WeaponInterface.wpEmoji}` : null,
         `**Description:** ${desc}${/[.!?]$/.test(desc) ? '' : '.'}`,
@@ -116,7 +123,7 @@ async function weaponDex(message, found) {
     ].filter((l) => l !== null);
     const title = `${weaponEmoji(id)} ${w.name} (${id})`;
     if (!canEmbed(message)) return send(message, `**${title}**\n${lines.join('\n')}`);
-    return sendEmbed(message, { title, description: lines.join('\n'), color: EMBED_COLOR });
+    return sendEmbed(message, { title, description: lines.join('\n'), color: EMBED_COLOR, ...(thumbnail ? { thumbnail } : {}) });
 }
 
 module.exports = {
