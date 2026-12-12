@@ -157,9 +157,12 @@ async function handleButton(interaction) {
 		if (user.id !== receiverId) {
 			return interaction.reply({ content: `${cfg.EMOJI.ERROR} | The opponent must accept the battle.`, flags: MessageFlags.Ephemeral });
 		}
+		// Battle dimainkan dan digambar dulu (bisa >3 detik), jadi tombol harus dijawab di awal supaya
+		// Discord tidak menampilkan "didn't respond in time" walaupun battlenya sudah muncul.
+		await interaction.deferUpdate().catch(() => {});
 		const error = await accept({ guild: interaction.guild, channel: interaction.channel, acceptor: user, client: interaction.client });
-		if (error) return interaction.reply({ content: `${cfg.EMOJI.ERROR} | ${error}`, flags: MessageFlags.Ephemeral });
-		return interaction.update({ embeds: [{ ...base, color: 0x00ff00, footer: { text: 'The battle was accepted!' } }], components: buttons(senderId, receiverId, true) }).catch(() => {});
+		if (error) return interaction.followUp({ content: `${cfg.EMOJI.ERROR} | ${error}`, flags: MessageFlags.Ephemeral }).catch(() => {});
+		return interaction.editReply({ embeds: [{ ...base, color: 0x00ff00, footer: { text: 'The battle was accepted!' } }], components: buttons(senderId, receiverId, true) }).catch(() => {});
 	}
 
 	const result = await decline({ user, client: interaction.client });
