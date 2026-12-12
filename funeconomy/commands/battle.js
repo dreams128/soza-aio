@@ -14,6 +14,9 @@ const { trackFor } = require('../quests/questTrack');
 // Satu battle per user pada satu waktu
 const running = new Set();
 
+// Peluang lawan sb adalah tim milik pemain lain (bukan tim acak dari bot)
+const REAL_OPPONENT_CHANCE = 0.25;
+
 module.exports = {
     name: 'battle',
     aliases: ['b', 'fight'],
@@ -42,8 +45,19 @@ module.exports = {
             if (!player) return fail(message, `Create a team with the command \`${cfg.PREFIX}team add {animal}\``, 5000);
             if (onCooldown(message, 'battle')) return;
 
-            const enemy = teamUtil.generateEnemyTeam(player);
-            const event = new BattleEvent({ playerName: name, enemyName: 'Enemy' });
+            let enemy = null;
+            let enemyName = 'Enemy';
+            if (Math.random() < REAL_OPPONENT_CHANCE) {
+                const real = await teamUtil.pickRealOpponent(userId);
+                const opponent = real ? await client.users.fetch(real.userId).catch(() => null) : null;
+                if (real && opponent) {
+                    enemy = real.team;
+                    enemyName = userName(message.guild, opponent);
+                    if (!enemy.name) enemy.name = `${enemyName}'s team`;
+                }
+            }
+            if (!enemy) enemy = teamUtil.generateEnemyTeam(player);
+            const event = new BattleEvent({ playerName: name, enemyName });
             event.init(player, enemy);
             event.simulateBattle();
             cooldown.start('battle', userId);
