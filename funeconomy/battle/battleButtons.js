@@ -19,6 +19,7 @@ const teamView = require('./teamView.js');
 const challengeDb = require('./challengeDb.js');
 const cfg = require('../config');
 const { EXPIRED_COLOR } = require('../gameExpiry');
+const { EMBED_COLOR } = require('./battleDisplay');
 const crateDb = require('./crateDb.js');
 
 const BUTTON_PREFIX = friend.BUTTON_PREFIX;
@@ -28,15 +29,17 @@ const parseRank = (text) => (text === 'x' || text === undefined ? undefined : pa
 const parseWid = (text) => parseInt(text, 10) || undefined;
 
 async function refreshWeaponList(interaction, ownerId, options) {
-	const message = await weaponView.listMessage(ownerId, userName(interaction.guild, interaction.user), options);
+	// Pemilik daftar bisa orang lain (dilihat setelah diizinkan): judul memakai nama pemilik, bukan yang menekan tombol
+	const owner = ownerId === interaction.user.id ? interaction.user : await interaction.client.users.fetch(ownerId).catch(() => null);
+	const message = await weaponView.listMessage(ownerId, owner ? userName(interaction.guild, owner) : 'A User', { ...options, viewerId: interaction.user.id });
 	if (!message) return interaction.update({ components: [] });
 	return interaction.update({ components: message.components, flags: message.flags });
 }
 
 /* fbattle:wp:<owner>:<sort>:<wid>:<rank>:<page>:<act> */
 async function handleWeaponPage(interaction, parts) {
-	const [, , ownerId, sort, wid, rank, pageText, act] = parts;
-	if (interaction.user.id !== ownerId) return ephemeral(interaction, "This isn't your weapon list!");
+	const [, , ownerId, sort, wid, rank, pageText, act, viewerId] = parts;
+	if (interaction.user.id !== (viewerId || ownerId)) return ephemeral(interaction, "This isn't your weapon list!");
 	const current = parseInt(pageText, 10) || 0;
 	const page = { first: 0, prev: current - 1, next: current + 1, last: -1 }[act] ?? current;
 	return refreshWeaponList(interaction, ownerId, { page, sort, wid: parseWid(wid), rank: parseRank(rank) });
@@ -44,8 +47,8 @@ async function handleWeaponPage(interaction, parts) {
 
 /* fbattle:wpf:<owner>:<sort>:<wid>:<rank>  - filter rarity berganti: None > Common > ... > Fabled > None */
 async function handleWeaponFilter(interaction, parts) {
-	const [, , ownerId, sort, wid, rank] = parts;
-	if (interaction.user.id !== ownerId) return ephemeral(interaction, "This isn't your weapon list!");
+	const [, , ownerId, sort, wid, rank, viewerId] = parts;
+	if (interaction.user.id !== (viewerId || ownerId)) return ephemeral(interaction, "This isn't your weapon list!");
 	const current = parseRank(rank);
 	const next = current === undefined ? 0 : (current + 1 >= weaponView.RANK_NAMES.length ? undefined : current + 1);
 	return refreshWeaponList(interaction, ownerId, { page: 0, sort, wid: parseWid(wid), rank: next });
@@ -53,14 +56,34 @@ async function handleWeaponFilter(interaction, parts) {
 
 /* fbattle:wps:<owner>:<wid>:<rank>  - select menu urutan */
 async function handleWeaponSort(interaction, parts) {
-	const [, , ownerId, wid, rank] = parts;
-	if (interaction.user.id !== ownerId) return ephemeral(interaction, "This isn't your weapon list!");
+	const [, , ownerId, wid, rank, viewerId] = parts;
+	if (interaction.user.id !== (viewerId || ownerId)) return ephemeral(interaction, "This isn't your weapon list!");
 	return refreshWeaponList(interaction, ownerId, { page: 0, sort: interaction.values?.[0], wid: parseWid(wid), rank: parseRank(rank) });
 }
 
 async function handleWeaponHelp(interaction, parts) {
-	if (interaction.user.id !== parts[2]) return ephemeral(interaction, "This isn't your weapon list!");
+	if (interaction.user.id !== (parts[3] || parts[2])) return ephemeral(interaction, "This isn't your weapon list!");
 	return ephemeral(interaction, weaponView.helpText());
+}
+
+/* fbattle:wa:<allow|deny>:<ownerId>:<viewerId>  - izin melihat weapon orang lain (sw @user) */
+async function handleWeaponAsk(interaction, parts) {
+	const [, , action, ownerId, viewerId] = parts;
+	if (interaction.user.id !== ownerId) return ephemeral(interaction, "This isn't your permission request!");
+	const pending = require('../commands/weapon')._internals.pendingAsk;
+	clearTimeout(pending.get(interaction.message.id));
+	pending.delete(interaction.message.id);
+	const { askButtons, askEmbed } = require('../commands/weapon')._internals;
+	const embed = (color) => askEmbed(color, ownerId, viewerId, interaction.client);
+	if (action === 'deny') {
+		// Ditolak: embed abu-abu, tombol mati
+		return interaction.update({ embeds: embed(EXPIRED_COLOR), components: askButtons(ownerId, viewerId, true), allowedMentions: { parse: [] } });
+	}
+	const msg = await weaponView.listMessage(ownerId, userName(interaction.guild, interaction.user), { viewerId });
+	if (!msg) return interaction.update({ embeds: embed(EXPIRED_COLOR), components: askButtons(ownerId, viewerId, true), allowedMentions: { parse: [] } }).then(() => interaction.channel.send({ content: `<@${ownerId}> does not have any weapons!`, allowedMentions: { parse: [] } }));
+	// Diizinkan: embed tetap biru, tombol mati, daftar weapon dikirim sebagai balasan ke pesan izin
+	await interaction.update({ embeds: embed(EMBED_COLOR), components: askButtons(ownerId, viewerId, true), allowedMentions: { parse: [] } });
+	return interaction.message.reply({ ...msg, allowedMentions: { parse: [] } });
 }
 
 async function handleReroll(interaction, parts) {
@@ -319,6 +342,7 @@ async function handleButton(interaction) {
 		if (parts[1] === 'wph') return await handleWeaponHelp(interaction, parts);
 		if (parts[1] === 'cv') return await handleCrateView(interaction, parts);
 		if (parts[1] === 'rr') return await handleReroll(interaction, parts);
+		if (parts[1] === 'wa') return await handleWeaponAsk(interaction, parts);
 		if (parts[1] === 'sw') return await handleWeaponSell(interaction, parts);
 		if (parts[1] === 'dw') return await handleWeaponDismantle(interaction, parts);
 		if (parts[1] === 'dw1') return await handleSingleDismantle(interaction, parts);

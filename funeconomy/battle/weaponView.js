@@ -42,7 +42,7 @@ const stateId = (userId, sort, wid, rank) => `${userId}:${sort}:${wid || 0}:${ra
  * customId: fbattle:wp:<state>:<page>:<first|prev|next|last|now>, fbattle:wpf:<state> (filter), fbattle:wps:<owner>:<wid>:<rank> (sort),
  * fbattle:wph:<owner> (bantuan).
  */
-async function listMessage(userId, ownerName, { page = 0, sort = 'id', wid, rank, expired = false } = {}) {
+async function listMessage(userId, ownerName, { page = 0, sort = 'id', wid, rank, expired = false, viewerId } = {}) {
 	if (!weaponDb.SORTS[sort]) sort = 'id';
 	const first = await weaponDb.listWeapons(userId, { page: 0, perPage: 1, sort, wid, rank });
 	const maxPage = Math.max(1, Math.ceil(first.total / PER_PAGE));
@@ -60,20 +60,21 @@ async function listMessage(userId, ownerName, { page = 0, sort = 'id', wid, rank
 		lines.push(row);
 	}
 	const id = stateId(userId, sort, wid, rank);
+	const vs = viewerId && viewerId !== userId ? `:${viewerId}` : ''; // yang melihat daftar milik orang lain (setelah diizinkan)
 	const filterName = rank === undefined ? 'None' : RANK_NAMES[rank];
 	const title = `### 🗡️ **${ownerName}**'s ${wid ? WeaponInterface.weapons[wid].getName : 'Weapons'}`;
-	const nav = (act, emoji, target) => button(`fbattle:wp:${id}:${target}:${act}`, { emoji, disabled: expired || maxPage <= 1 });
+	const nav = (act, emoji, target) => button(`fbattle:wp:${id}:${target}:${act}${vs}`, { emoji, disabled: expired || maxPage <= 1 });
 	const components = [
-		{ type: 9, components: [text(title)], accessory: button(`fbattle:wph:${userId}`, { label: '?', disabled: expired }) },
+		{ type: 9, components: [text(title)], accessory: button(`fbattle:wph:${userId}${vs}`, { label: '?', disabled: expired }) },
 		{
 			type: 9,
 			components: [text(`**Weapon Filters:** \`${filterName}\``)],
-			accessory: button(`fbattle:wpf:${id}`, { label: 'Filter', emoji: '🔻', disabled: expired })
+			accessory: button(`fbattle:wpf:${id}${vs}`, { label: 'Filter', emoji: '🔻', disabled: expired })
 		},
 		{
 			type: 1,
 			components: [{
-				type: 3, custom_id: `fbattle:wps:${userId}:${wid || 0}:${rank === undefined ? 'x' : rank}`, disabled: expired,
+				type: 3, custom_id: `fbattle:wps:${userId}:${wid || 0}:${rank === undefined ? 'x' : rank}${vs}`, disabled: expired,
 				placeholder: `Sort by ${SORT_LABELS[sort]}`,
 				options: Object.keys(SORT_LABELS).map((key) => ({ label: `Sort by ${SORT_LABELS[key]}`, value: key, default: key === sort }))
 			}]
@@ -86,7 +87,7 @@ async function listMessage(userId, ownerName, { page = 0, sort = 'id', wid, rank
 			components: [
 				nav('first', emojis.get('nav_first'), 0),
 				nav('prev', emojis.get('nav_prev'), page),
-				button(`fbattle:wp:${id}:${page}:now`, { label: `${page + 1}/${maxPage}`, disabled: true }),
+				button(`fbattle:wp:${id}:${page}:now${vs}`, { label: `${page + 1}/${maxPage}`, disabled: true }),
 				nav('next', emojis.get('nav_next'), page),
 				nav('last', emojis.get('nav_last'), page)
 			]
@@ -331,4 +332,4 @@ async function crateViewMessage(ownerId, ownerName, uwids, index, crateMessageId
 /* Nama pemilik ala OwO: "@username" (teks biasa, bukan mention dan bukan display name) */
 const ownerTag = (user) => `@${String(user?.username ?? 'unknown').replace(/([\\_*~`|>])/g, '\\$1')}`;
 
-module.exports = { ownerTag, crateViewMessage, sellMessage, sellOneMessage, PREFIX, PER_PAGE, listMessage, helpText, RANK_NAMES, SORT_LABELS, detailEmbed, describeWeapon, rerollMessage, rerollGone, weaponIcons };
+module.exports = { emojiImageUrl, ownerTag, crateViewMessage, sellMessage, sellOneMessage, PREFIX, PER_PAGE, listMessage, helpText, RANK_NAMES, SORT_LABELS, detailEmbed, describeWeapon, rerollMessage, rerollGone, weaponIcons };
