@@ -255,16 +255,30 @@ async function getBattleTeam(userId, { level, notActive } = {}) {
 
 const hasWeaponFraction = (team) => team.team.filter((a) => a.weapon).length / Math.max(1, team.team.length);
 
-/* Lawan random yang kekuatannya mengikuti team pemain (level rata-rata, jumlah hewan, senjata) */
+/*
+ * Lawan dari tim milik pemain lain (untuk sb): ambil beberapa dokumen team acak dan pakai yang pertama
+ * yang berisi hewan, level berapa pun. Return { userId, team } atau null.
+ * Pemilik tim tidak terpengaruh apa pun (tidak ada hadiah, XP, atau streak untuknya).
+ */
+async function pickRealOpponent(userId) {
+	const docs = await Team.aggregate([{ $match: { userId: { $ne: userId } } }, { $sample: { size: 12 } }]).catch(() => []);
+	for (const doc of docs) {
+		const team = await getBattleTeam(doc.userId).catch(() => null);
+		if (team) return { userId: doc.userId, team };
+	}
+	return null;
+}
+
+/* Lawan random dari bot: jumlah hewan (1-3) dan level tiap hewan (1-MAX_ENEMY_LEVEL) acak, tidak mengikuti tim pemain. Peluang senjata mengikuti tim pemain. */
+const MAX_ENEMY_LEVEL = 35;
 function generateEnemyTeam(playerTeam, { random = Math.random } = {}) {
-	const avgLvl = playerTeam.team.reduce((a, b) => a + b.stats.lvl, 0) / playerTeam.team.length;
 	const weaponChance = hasWeaponFraction(playerTeam);
 	const pool = Object.values(ANIMALS).map((a) => ({ a, w: Math.pow(Math.max(RANKS[a.rank].rarity, 0.05), 0.25) }));
 	const total = pool.reduce((s, p) => s + p.w, 0);
 
 	const used = new Set();
 	const team = [];
-	const count = playerTeam.team.length;
+	const count = 1 + Math.floor(random() * SLOT_COUNT);
 	for (let i = 0; i < count; i++) {
 		let key;
 		for (let tries = 0; tries < 20; tries++) {
@@ -275,7 +289,7 @@ function generateEnemyTeam(playerTeam, { random = Math.random } = {}) {
 		}
 		if (!key) key = pool.find((p) => !used.has(p.a.key)).a.key;
 		used.add(key);
-		const lvl = Math.max(1, Math.round(avgLvl * (0.85 + random() * 0.3)));
+		const lvl = 1 + Math.floor(random() * MAX_ENEMY_LEVEL);
 		const animal = {
 			pid: `npc:${i}:${key}`, key, animal: ANIMALS[key], nickname: ANIMALS[key].name,
 			pos: i + 1, xp: animalUtil.xpForLevel(lvl), buffs: [], debuffs: []
@@ -332,6 +346,6 @@ module.exports = {
 	MAX_TEAMS, SLOT_COUNT,
 	getActiveTeamPets, giveXpToUserTeams,
 	getTeamDoc, ensureTeams, getActiveTeam, addMember, removeMember, setSlot, renameTeam, setActive, updateTeamStreak,
-	getBattleTeam, buildAnimals, generateEnemyTeam, isDead, getPidFromTeam,
+	getBattleTeam, buildAnimals, generateEnemyTeam, pickRealOpponent, isDead, getPidFromTeam,
 	statDigits, statBlock, weaponLine, filled, ownsAnimal
 };
