@@ -11,6 +11,8 @@ const { ANIMALS } = require('../zoo/data');
 const Animal = require('../../models/funeconomy/animal');
 const { canEmbed, send, onCooldown } = require('../utils');
 const cooldown = require('../cooldown');
+const { EMBED_COLOR } = require('../battle/battleDisplay');
+const { EXPIRED_COLOR } = require('../gameExpiry');
 const { fail, reply, userName, animalFromToken, isInt, WEAPON_EMOJI } = require('../battle/commandUtil');
 
 const BUSY = `You cannot change your weapon while you have a pending battle! Use \`${cfg.PREFIX}db\` to decline it!`;
@@ -23,6 +25,45 @@ async function list(message, { sort = 'id', wid } = {}) {
     const msg = await weaponView.listMessage(message.author.id, userName(message.guild, message.author), { sort, wid });
     if (!msg) return fail(message, 'you do not have any weapons, or the page is out of bounds', 3000);
     return track(await message.channel.send({ ...msg, allowedMentions: { parse: [] } }));
+}
+
+const pendingAsk = new Map(); // id pesan izin -> timer kedaluwarsa
+const ASK_TTL_MS = 2 * 60 * 1000;
+
+/** sw @user: minta izin ke pemilik; kalau diizinkan, daftar weapon-nya muncul (tombol bisa dipakai peminta). */
+const askButtons = (ownerId, viewerId, disabled = false) => [{
+    type: 1,
+    components: [
+        { type: 2, style: 3, label: 'Allow', emoji: { name: '✅' }, disabled, custom_id: `fbattle:wa:allow:${ownerId}:${viewerId}` },
+        { type: 2, style: 4, label: 'Deny', emoji: { name: '✖️' }, disabled, custom_id: `fbattle:wa:deny:${ownerId}:${viewerId}` }
+    ]
+}];
+const askText = (ownerId, viewerId) => `**<@${ownerId}>, <@${viewerId}> wants to see your weapons!**\n\nDo you give permission for this user to view your weapons?`;
+
+/** Embed izin; gambar di kanan = emoji 'sell' (sell.png), sama seperti ssell dan sws. */
+const askEmbed = (color, ownerId, viewerId) => {
+    const image = weaponView.emojiImageUrl(emojis.get('sell'), 256);
+    return [{ color, description: askText(ownerId, viewerId), ...(image ? { thumbnail: { url: image } } : {}) }];
+};
+
+async function askToView(message, target) {
+    const requester = message.author;
+    const sent = await message.channel.send({
+        embeds: askEmbed(EMBED_COLOR, target.id, requester.id, message.client),
+        components: askButtons(target.id, requester.id),
+        allowedMentions: { users: [target.id] }
+    });
+    const timer = setTimeout(async () => {
+        if (!pendingAsk.delete(sent.id)) return;
+        // Tidak dijawab: embed jadi abu-abu, tombol mati (tidak dihapus)
+        await sent.edit({
+            embeds: askEmbed(EXPIRED_COLOR, target.id, requester.id, message.client),
+            components: askButtons(target.id, requester.id, true), allowedMentions: { parse: [] }
+        }).catch(() => {});
+    }, ASK_TTL_MS);
+    timer.unref?.();
+    pendingAsk.set(sent.id, timer);
+    return sent;
 }
 
 async function describe(message, token, client) {
@@ -122,6 +163,14 @@ module.exports = {
         cooldown.start('weapon', message.author.id);
 
         if (!args.length) return list(message);
+        // sw @user (mention atau ID): lihat weapon orang lain setelah diizinkan
+        if (args.length === 1 && (/^<@!?\d+>$/.test(args[0]) || /^\d{17,20}$/.test(args[0]))) {
+            const target = message.mentions.users.first() || await client.users.fetch(args[0].replace(/\D/g, '')).catch(() => null);
+            if (!target) return fail(message, 'I could not find that user!', 3000);
+            if (target.bot) return fail(message, 'bots do not have weapons!', 3000);
+            if (target.id !== message.author.id) return askToView(message, target);
+            return list(message);
+        }
         if (['rr', 'reroll'].includes(sub)) return reroll(message, args);
         if (['fav', 'favorite', 'unfav', 'unfavorite'].includes(sub) && args[1]) {
             return favorite(message, args[1], !sub.startsWith('un'));
@@ -144,5 +193,6 @@ module.exports = {
             return equip(message, args[0], args[1]);
         }
         return fail(message, 'Invalid arguments', 3000);
-    }
+    },
+    _internals: { pendingAsk, askButtons, askText, askEmbed }
 };
