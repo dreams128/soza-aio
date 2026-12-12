@@ -87,6 +87,61 @@ function buffLine(buffId) {
     return lines.join('\n');
 }
 
+/* ---------- sdex untuk pasif ---------- */
+
+const PASSIVE_EXTRA = { 19: ['sac'], 3: ['hp'], 4: ['wp'], 1: ['str'], 2: ['mag'], 5: ['pr', 'physres'], 6: ['mr', 'magres'], 22: ['ds', 'double'], 28: ['slayer'], 9: ['tap'], 30: ['hive'], 12: ['crit'], 24: ['adapt'], 25: ['frost'], 26: ['feroc'], 21: ['know'] };
+
+function passiveIndex() {
+    const out = [];
+    for (const [id, P] of Object.entries(WeaponInterface.allPassives)) {
+        let p;
+        try { p = new P(null, true); } catch { continue; }
+        if (p.disabled || Number(p.id) !== Number(id)) continue;
+        const words = String(p.name).toLowerCase().split(/[^a-z0-9]+/).filter((x) => x.length >= 4);
+        out.push({ id: Number(id), p, aliases: [...new Set([norm(p.name), ...words, ...(PASSIVE_EXTRA[id] || [])])] });
+    }
+    return out;
+}
+
+function findPassive(text) {
+    const q = norm(text);
+    if (!q) return null;
+    const hits = passiveIndex().filter((e) => e.aliases.includes(q));
+    if (hits.length === 1) return { passive: hits[0] };
+    if (hits.length > 1) return { ambiguous: hits.map((e) => e.p.name) };
+    return null;
+}
+
+async function passiveDex(message, found) {
+    const { id, p, aliases } = found.passive;
+    const ranges = (p.qualityList || []).map((q) => q.join('-'));
+    let qi = 0;
+    let desc = String(p.statDesc || '').replace(/\?/g, () => ranges[qi++] ?? '?').trim();
+    if (!/[.!?]$/.test(desc)) desc += '.';
+    const icon = emojis.gear('p', p.constructor.name, id) || p.emojis?.[0] || '';
+    const bigId = /^<a?:\w+:(\d+)>$/.exec(String(icon))?.[1];
+    const lines = [desc, `-# Aliases: ${aliases.join(', ')}`];
+    const title = `${icon} ${p.name}`.trim();
+    if (!canEmbed(message)) return send(message, `**${title}**\n${lines.join('\n')}`);
+    return sendEmbed(message, {
+        title,
+        description: lines.join('\n\n'),
+        color: EMBED_COLOR,
+        ...(bigId ? { thumbnail: { url: `https://cdn.discordapp.com/emojis/${bigId}.png?size=128` } } : {})
+    });
+}
+
+async function weaponList(message) {
+    const lines = weaponIndex().map((e) => {
+        const al = [...new Set(e.aliases.filter((a) => a !== norm(e.w.name)))];
+        return `${weaponEmoji(e.id)} **${e.w.name}** - ${al.join(', ') || norm(e.w.name)}`;
+    });
+    lines.push('', '-# Use `sdex {weapon}` to see the details of a weapon.');
+    const title = '📋 List of weapons';
+    if (!canEmbed(message)) return send(message, `**${title}**\n${lines.join('\n')}`);
+    return sendEmbed(message, { title, description: lines.join('\n'), color: EMBED_COLOR });
+}
+
 async function weaponDex(message, found) {
     const { id, w, aliases } = found.weapon;
     const [hi, lo] = w.manaRange || [];
@@ -132,6 +187,11 @@ module.exports = {
     async execute(message, args) {
         const name = displayName(message);
         if (!args.length) return err(message, name, 'the correct command is `sdex {animal|weapon}`!');
+        if (args.length === 1 && ['w', 'weapon', 'weapons'].includes(args[0].toLowerCase())) {
+            if (onCooldown(message, 'owodex')) return;
+            cooldown.start('owodex', message.author.id);
+            return weaponList(message);
+        }
         const animal = args.length === 1 ? findAnimal(args[0]) : null;
         if (!animal) {
             // Bukan hewan: coba cari weapon (boleh lebih dari satu kata, mis. "defender's aegis")
@@ -141,8 +201,15 @@ module.exports = {
                 cooldown.start('owodex', message.author.id);
                 return weaponDex(message, found);
             }
+            const pf = args.length === 1 && !found?.ambiguous ? findPassive(args[0]) : null;
+            if (pf?.passive) {
+                if (onCooldown(message, 'owodex')) return;
+                cooldown.start('owodex', message.author.id);
+                return passiveDex(message, pf);
+            }
+            if (pf?.ambiguous) return err(message, name, `that matches several passives: ${pf.ambiguous.join(', ')}. Please be more specific!`);
             if (found?.ambiguous) return err(message, name, `that matches several weapons: ${found.ambiguous.join(', ')}. Please be more specific!`);
-            return err(message, name, args.length === 1 ? 'I could not find that animal or weapon!' : 'the correct command is `sdex {animal|weapon}`!');
+            return err(message, name, args.length === 1 ? 'I could not find that animal, weapon, or passive!' : 'the correct command is `sdex {animal|weapon}`!');
         }
         const doc = await getAnimalDoc(message.author.id, animal.key);
         if (!doc) return err(message, name, 'I could not find that animal in your zoo!');
