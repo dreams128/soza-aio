@@ -84,13 +84,20 @@ async function handleReroll(interaction, parts) {
 	}
 	if (action === 'cancel') {
 		await weaponDb.cancelReroll(ownerId, uwid);
-		return interaction.update(weaponView.rerollMessage(ownerId, name, current, next, { disabled: true, color: 0xff0000, shards: await crateDb.getShards(ownerId) }));
+		return interaction.update(weaponView.rerollMessage(ownerId, name, current, next, { disabled: true, color: EXPIRED_COLOR, shards: await crateDb.getShards(ownerId) }));
 	}
 	if (action === 'again') {
 		const type = doc.pending.type;
 		const result = await weaponDb.startReroll(ownerId, uwid, type);
 		if (result.error === 'shards') {
-			return interaction.update(weaponView.rerollMessage(ownerId, name, current, next, { note: `You don't have enough ${emojis.shard()} Weapon Shards!`, color: 0xff0000, shards: await crateDb.getShards(ownerId) }));
+			// Embed jadi abu-abu, lalu pesan error terpisah yang hilang sendiri setelah 5 detik (seperti OwO)
+			await interaction.update(weaponView.rerollMessage(ownerId, name, current, next, { disabled: true, color: EXPIRED_COLOR, shards: await crateDb.getShards(ownerId) }));
+			const warn = await interaction.channel?.send({
+				content: `🚫 | **${name}**, you need ${weaponDb.REROLL_PRICE} ${emojis.shard()} Weapon Shards to reroll a weapon!`,
+				allowedMentions: { parse: [] }
+			}).catch(() => null);
+			if (warn) setTimeout(() => warn.delete().catch(() => {}), 5000);
+			return;
 		}
 		if (result.error) return interaction.update(weaponView.rerollGone());
 		return interaction.update(weaponView.rerollMessage(ownerId, name, result.weapon, result.next, { shards: result.shards }));
