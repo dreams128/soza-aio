@@ -34,11 +34,11 @@ const ASK_TTL_MS = 2 * 60 * 1000;
 const askButtons = (ownerId, viewerId, disabled = false) => [{
     type: 1,
     components: [
-        { type: 2, style: 3, label: 'Allow', emoji: { name: '✅' }, disabled, custom_id: `fbattle:wa:allow:${ownerId}:${viewerId}` },
-        { type: 2, style: 4, label: 'Deny', emoji: { name: '✖️' }, disabled, custom_id: `fbattle:wa:deny:${ownerId}:${viewerId}` }
+        { type: 2, style: 3, label: 'Allow', emoji: emojis.button(emojis.get('check')), disabled, custom_id: `fbattle:wa:allow:${ownerId}:${viewerId}` },
+        { type: 2, style: 4, label: 'Deny', emoji: emojis.button(emojis.get('cross')), disabled, custom_id: `fbattle:wa:deny:${ownerId}:${viewerId}` }
     ]
 }];
-const askText = (ownerId, viewerId) => `**<@${ownerId}>, <@${viewerId}> wants to see your weapons!**\n\nDo you give permission for this user to view your weapons?`;
+const askText = (ownerId, viewerId) => `### <@${ownerId}>, <@${viewerId}> wants to see your weapons!\nDo you give permission for this user to view your weapons?`;
 
 /** Embed izin; gambar di kanan = emoji 'sell' (sell.png), sama seperti ssell dan sws. */
 const askEmbed = (color, ownerId, viewerId) => {
