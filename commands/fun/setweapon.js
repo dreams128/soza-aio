@@ -37,10 +37,10 @@ module.exports = {
             .addIntegerOption((o) => qualityOption(o, 'Quality of the passive stats, 0-100 (default 100)')))
         .addSubcommand((sub) => sub
             .setName('stat')
-            .setDescription('Set the quality of the weapon stats')
+            .setDescription('Set the quality of the weapon stats (all stats and passives if no stat number is given)')
             .addStringOption((o) => o.setName('weapon').setDescription('Weapon ID, for example GGMZXH').setRequired(true))
             .addIntegerOption((o) => qualityOption(o, 'Quality to set, 0-100 (100 is the best)', true))
-            .addIntegerOption((o) => o.setName('stat').setDescription('Which stat number to change (leave empty to change all stats)').setMinValue(1).setMaxValue(10))),
+            .addIntegerOption((o) => o.setName('stat').setDescription('Stat number to change (empty = all stats AND all passives)').setMinValue(1).setMaxValue(10))),
 
     async autocomplete(interaction) {
         const focused = String(interaction.options.getFocused() || '').toLowerCase();
