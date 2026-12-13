@@ -146,10 +146,12 @@ function finalText(event) {
 	let text = endResult.text;
 	const pXP = endResult.pXP;
 	if (!event.friendly && pXP) {
-		text += ` Your team gained ${pXP.xp} xp`;
-		if (pXP.resetStreak) text += `! You lost your streak of ${player.streak} wins...`;
-		else if (pXP.addStreak) text += pXP.bonus ? ` + ${pXP.bonus} bonus xp! Streak: ${player.streak + 1}` : `! Streak: ${player.streak + 1}`;
-		else text += `! Streak: ${player.streak}`;
+		// Format seperti OwO: "You won in 11 turns! | +1,800 xp | Streak: 5"
+		const n = (v) => Number(v).toLocaleString('en-US');
+		text += ` | +${n(pXP.total ?? pXP.xp)} xp`; // XP bonus sudah digabung
+		if (pXP.resetStreak) text += ` | Streak ended at ${player.streak}`;
+		else if (pXP.addStreak) text += ` | Streak: ${player.streak + 1}`;
+		else if (endResult.outcome !== 'enemy') text += ` | Streak: ${player.streak}`;
 	}
 	return text;
 }
