@@ -92,8 +92,12 @@ async function challenge(message, opponent, flagTokens) {
 async function runFriendBattle({ guild, channel, acceptor, sender, flags }) {
 	const f = challengeDb.readFlags(flags);
 	const selfBattle = acceptor.id === sender.id;
-	const player = await teamUtil.getBattleTeam(sender.id, { level: f.level });
-	const enemy = await teamUtil.getBattleTeam(acceptor.id, { level: f.level, notActive: selfBattle });
+	// Ambil kedua tim dan pengaturan battle sekaligus (bukan satu per satu) supaya battle muncul secepat mungkin.
+	const [player, enemy, own] = await Promise.all([
+		teamUtil.getBattleTeam(sender.id, { level: f.level }),
+		teamUtil.getBattleTeam(acceptor.id, { level: f.level, notActive: selfBattle }),
+		settingsDb.getBattleSetting(sender.id)
+	]);
 	if (!player || !enemy) {
 		return channel.send({ content: `${cfg.EMOJI.ERROR} | There was an error finding the teams for this battle!`, allowedMentions: { parse: [] } });
 	}
@@ -106,19 +110,21 @@ async function runFriendBattle({ guild, channel, acceptor, sender, flags }) {
 	let winner = null;
 	if (event.endResult.outcome === 'player') winner = sender.id;
 	else if (event.endResult.outcome === 'enemy') winner = acceptor.id;
-	if (!selfBattle) await challengeDb.recordResult(sender.id, acceptor.id, winner);
+	// Catat hasil di belakang layar; tidak perlu ditunggu sebelum battle ditampilkan.
+	const recorded = selfBattle ? null : Promise.resolve(challengeDb.recordResult(sender.id, acceptor.id, winner)).catch((e) => console.error('recordResult gagal:', e));
 
-	const own = await settingsDb.getBattleSetting(sender.id);
 	const setting = {
 		display: f.display || own.display,
 		speed: f.log ? 'instant' : 'short',
 		showLogs: !!f.log
 	};
-	return displayBattle(
+	const shown = await displayBattle(
 		event, setting,
 		(embed, files) => channel.send({ embeds: [embed], files, allowedMentions: { parse: [] } }),
 		{ title: `${senderName} vs ${acceptorName}`, iconURL: sender.displayAvatarURL?.({ extension: 'png', size: 64 }) }
 	);
+	await recorded;
+	return shown;
 }
 
 /* sab / tombol Accept. Return pesan error (string) atau null bila battle dijalankan. */
@@ -128,7 +134,7 @@ async function accept({ guild, channel, acceptor, client }) {
 	if (active.channelId !== channel.id) return 'You can only accept battle requests from the same channel!';
 	const closed = await challengeDb.close(acceptor.id);
 	if (!closed) return 'You do not have any pending battles!';
-	const sender = await client.users.fetch(closed.sender).catch(() => null);
+	const sender = client.users.cache.get(closed.sender) || await client.users.fetch(closed.sender).catch(() => null);
 	if (!sender) return 'I could not find your opponent!';
 	await runFriendBattle({ guild, channel, acceptor, sender, flags: closed.flags });
 	return null;
