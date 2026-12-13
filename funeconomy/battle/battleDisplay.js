@@ -140,6 +140,9 @@ function renderTurn(event, turn, { display = 'image', showLogs = false, title, i
 	return embed;
 }
 
+// Pemisah footer: spasi non-breaking supaya jaraknya lebih lebar seperti OwO (spasi biasa terlihat rapat)
+const SEP = '\u00a0 | \u00a0';
+
 /* Teks hasil akhir (footer) termasuk XP dan streak (OwO getLastDisplay) */
 function finalText(event) {
 	const { endResult, player } = event;
@@ -148,10 +151,10 @@ function finalText(event) {
 	if (!event.friendly && pXP) {
 		// Format seperti OwO: "You won in 11 turns! | +1,800 xp | Streak: 5"
 		const n = (v) => Number(v).toLocaleString('en-US');
-		text += ` | +${n(pXP.total ?? pXP.xp)} xp`; // XP bonus sudah digabung
-		if (pXP.resetStreak) text += ` | Streak ended at ${player.streak}`;
-		else if (pXP.addStreak) text += ` | Streak: ${player.streak + 1}`;
-		else if (endResult.outcome !== 'enemy') text += ` | Streak: ${player.streak}`;
+		text += `${SEP}+${n(pXP.total ?? pXP.xp)} xp`; // XP bonus sudah digabung
+		if (pXP.resetStreak) text += `${SEP}Streak ended at ${player.streak}`;
+		else if (pXP.addStreak) text += `${SEP}Streak: ${player.streak + 1}`;
+		else if (endResult.outcome !== 'enemy') text += `${SEP}Streak: ${player.streak}`;
 	}
 	return text;
 }
