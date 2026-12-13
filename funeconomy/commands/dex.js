@@ -45,6 +45,57 @@ const PASSIVE_PICKS = {
     Mage: [2, 27, 12, 9, 4, 16, 13, 10, 30, 29],
     Support: [2, 4, 16, 9, 19, 15, 3, 17, 12, 10]
 };
+/* Rekomendasi stat & pasif per weapon (disalin dari NeonUtil `neon w <weapon>`).
+   {wp} {str} {mag} {hp} {pr} {mr} = emoji stat, {b:nama|Label} = emoji buff (atau teks Label), {12} = ikon pasif id 12 */
+const WEAPON_REC = {
+    1: { stats: '{wp} arguable, {str} > 53', pass: '{1}, {9}, {12}{8}{18} for Double-gem AoE variants' },
+    2: { stats: '{wp} < 160, {mag} > 155', pass: '{11}, {16}, {4} as a fallback' },
+    3: { stats: '{wp} < 135, {str} > 157', pass: '{28}, {20}, {1}, {12}, {9}, {11} conditionally' },
+    4: { stats: 'Cannot be changed', pass: 'None' },
+    5: { stats: '{wp} < 160, {b:taunt|Taunt} > 48', pass: '{19}, {15}, {14}, {8}, {17}, {25}' },
+    6: { stats: 'None', pass: '{1}{1}, {12}{12}, {15}{15}, {14}{14}' },
+    7: { stats: '{wp} < 100, {mag} > 43', pass: '{9}, {16} as a fallback' },
+    8: { stats: '{wp} < 115, {str} who cares, {mag} > 48', pass: '{19}, {28}{18}{2}{12}, {9}, {7}' },
+    9: { stats: '{wp} < 130, {mag} > 92', pass: '{13}, {15}, {16}, {4} as a fallback' },
+    10: { stats: '{wp} < 120, {mag} > 92, {b:flame|Flame} > 35, Explosion > 96', pass: '{9}, {16} as a fallback, {2} on crune teams' },
+    11: { stats: '{wp} < 120, {mag} > 63', pass: '{9}, {2}, {14}, {8}, {28} against bosses' },
+    12: { stats: '{wp} < 160, {mag} > 47, {b:defenseup|Defense Up} > 28', pass: '{16}, {19}{14}{8}{2} conditionally, {4} as a fallback' },
+    13: { stats: '{wp} < 170, Buff Reduction < 54, {str} > 112', pass: '{1}, {9}, {22}' },
+    14: { stats: '{wp} < 305, {mag} depends', pass: '{19}, {15}, {8}/{13} for offense' },
+    15: { stats: '{wp} < 170, {str} > 50', pass: '{30}, {4}, {9}, {12}, {1}, {16}' },
+    16: { stats: '{wp} < 246, {b:attackup|Attack Up} > 24, {b:attackupplus|Attack Up+} > 33, {b:attackupplusplus|Attack Up++} > 46', pass: '{15}, {16}, {4}, {1}, {12}, {9} on spider' },
+    17: { stats: '{wp} < 110, {str} > 90, {b:mortality|Mortality} > 73', pass: '{12}, {1}, {9}' },
+    18: { stats: '{wp} < 110, {pr} > 43, {mr} > 29', pass: '{16}, {5}, {8}, {6}, {15}, {13}, {25}' },
+    19: { stats: '{wp} < 155, {mag} who cares, Sacred Ward who cares', pass: '{19}, {8}{15}{13}{25}{11} conditionally, {16}, {9}, {22}' },
+    20: { stats: '{wp} < 140, {str} > 70, {b:leech|Leech} > 57, {b:leech|Leech} > 40', pass: '{12}, {1}, {9}' },
+    21: { stats: '{wp} < 200, {str} > 75 or {b:stinky|Stinky} > 47', pass: '{30}, {1}, {13}, {11}, sometimes {22}' },
+    22: { stats: '{wp} < 120, sum of all punches > 150', pass: '{12}, {19}, {9}, {18}, {20}, {1}, {2}' },
+    23: { stats: '{wp} < 110, Debuff Reduction who cares, {mag} > 165', pass: '{2}, {12}, {11} conditionally, {9} as a fallback' },
+    24: { stats: '{wp} < 300, {str} > 288, Exposed > 20', pass: '{28}, {20}, {1}, {12}, {9}, {11} conditionally' },
+    25: { stats: '{wp} < 160, {mag} > 155', pass: '{11}, {16}, {4} as a fallback' },
+    27: { stats: '{wp} < 160, {mag} > 109, {e:mana_transfer|Mana Transfer} > 38', pass: '{2}, {19}, {9}' },
+    26: { stats: '{hp} < 15, Weapon Effectiveness who cares, {wp} who cares, {mag} > 198', pass: '{28}{2}{12}' },
+    28: { stats: '{wp} < 150, Thorn Tether > 46, {hp} any', pass: '{15}, {8}, maybe {24}' },
+    29: { stats: '{wp} < 135, Sin > 12, Virtue > 29', pass: '{9}, {7}, {29}, {20}, {12} (speculative)' }
+};
+
+/** Ikon pasif polos (tanpa bingkai rarity) untuk id pasif. */
+function passiveIcon(pid) {
+    const P = WeaponInterface.allPassives[pid];
+    if (!P) return '';
+    const pi = new P(null, true);
+    return emojis.gear('p', P.name, pid) || pi.emojis?.[0] || P.name;
+}
+
+/** Ubah template WEAPON_REC jadi teks dengan emoji. */
+function renderRec(tpl) {
+    const stat = { wp: WeaponInterface.wpEmoji, str: WeaponInterface.strEmoji, mag: WeaponInterface.magEmoji, hp: WeaponInterface.hpEmoji, pr: WeaponInterface.prEmoji, mr: WeaponInterface.mrEmoji };
+    return String(tpl)
+        .replace(/\{b:(\w+)\|([^}]+)\}/g, (_, n, label) => emojis.get(`b_${n}`) || label)
+        .replace(/\{e:(\w+)\|([^}]+)\}/g, (_, n, label) => emojis.get(n) || label)
+        .replace(/\{(wp|str|mag|hp|pr|mr)\}/g, (_, k) => stat[k] || k.toUpperCase())
+        .replace(/\{(\d+)\}/g, (_, id) => passiveIcon(Number(id)));
+}
 const norm = (t) => String(t || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 
 /** Daftar [id, class instance kosong, alias[]] semua weapon biasa (bukan versi boss). */
@@ -147,15 +198,15 @@ async function weaponDex(message, found) {
     const [hi, lo] = w.manaRange || [];
     const classes = Object.keys(CLASSES).filter((c) => CLASSES[c].includes(id));
     const animals = Object.values(ANIMALS).filter((a) => classes.includes(classOf(a)));
-    // Pasif yang cocok untuk weapon ini (sesuai class, dan masih termasuk pasif yang bisa muncul di weapon itu): emoji polos (tanpa bingkai rarity)
-    const available = new Set((w.availablePassives || []).map(Number));
-    const picks = [...new Set(classes.flatMap((c) => PASSIVE_PICKS[c] || []))].filter((pid) => available.has(pid));
-    const passiveIcons = picks.map((pid) => {
-        const P = WeaponInterface.allPassives[pid];
-        if (!P) return null;
-        const pi = new P(null, true);
-        return emojis.gear('p', P.name, pid) || pi.emojis?.[0] || null;
-    }).filter(Boolean);
+    // Stats & pasif rekomendasi (data NeonUtil); weapon yang belum ada datanya pakai tebakan per class
+    const rec = WEAPON_REC[id];
+    let passText;
+    if (rec) passText = renderRec(rec.pass);
+    else {
+        const available = new Set((w.availablePassives || []).map(Number));
+        const picks = [...new Set(classes.flatMap((c) => PASSIVE_PICKS[c] || []))].filter((pid) => available.has(pid));
+        passText = ellipsisList(picks.map(passiveIcon).filter(Boolean), 24);
+    }
     // Isi "?" dengan rentang bawaan weapon (mis. 35-55), bukan tanda tanya
     const ranges = (w.qualityList || []).map((q) => q.join('-'));
     let qi = 0;
@@ -170,9 +221,9 @@ async function weaponDex(message, found) {
         ...(w.buffList || []).map(buffLine).filter(Boolean),
         '',
         '**Recommendations**',
-        classes.length ? `**Class:** ${classes.join(', ')}` : null,
+        rec ? `**Stats:** ${renderRec(rec.stats)}` : null,
         animals.length ? `**Animals:** ${ellipsisList(animals.map((a) => a.uni), 24)}` : null,
-        passiveIcons.length ? `**Passives:** ${ellipsisList(passiveIcons, 24)}` : null,
+        passText ? `**Passives:** ${passText}` : null,
         '',
         `-# Aliases: ${[...new Set(aliases.filter((a) => a !== norm(w.name)))].join(', ') || 'None'}`
     ].filter((l) => l !== null);
