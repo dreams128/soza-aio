@@ -115,6 +115,7 @@ DEFS.afk = { fallback: '💤' }; // ikon AFK (assets/emoji/afk.png)
 DEFS.stacklimit = { fallback: '📋' }; // ikon baris Stack Limit di deskripsi buff (assets/emoji/stacklimit.png)
 DEFS.attmag = { fallback: '⚔️' }; // ikon stat gabungan STR/MAG: "highest/lowest offense stat" (assets/emoji/attmag.png)
 DEFS.shield = { fallback: '🛡️' }; // ikon baris Defense Buff di deskripsi buff (assets/emoji/shield.png)
+DEFS.mana_transfer = { fallback: '' }; // ikon stat Mana Transfer di sdex Frost Staff (assets/emoji/mana_transfer.png)
 DEFS.lock = { fallback: '🔒' }; DEFS.unlock = { fallback: '🔓' };
 DEFS.floot = { animated: true, fallback: '🎁' }; // fabled lootbox (diam)
 DEFS.floot2 = { animated: true, fallback: '🎁' }; // fabled lootbox bergetar
