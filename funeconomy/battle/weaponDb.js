@@ -302,6 +302,45 @@ async function cancelReroll(userId, uwid) {
 	await Weapon.updateOne({ userId, uwid }, { $set: { pending: null } });
 }
 
+/*
+ * Khusus pemilik bot: ubah pasif atau stat senjata (milik siapa pun, termasuk weapon boss) tanpa gacha dan gratis.
+ *   { slot, passiveId, quality }  -> ganti pasif di slot itu (quality 0-100, semua stat pasif diisi nilai yang sama)
+ *   { statIndex, quality }        -> set kualitas satu stat (statIndex mulai 1), atau semua stat kalau statIndex kosong
+ * Return { weapon, doc } hasil baru, atau { error }.
+ */
+async function ownerEdit(uwid, { slot, passiveId, statIndex, quality = 100 } = {}) {
+	const doc = await getWeaponDoc(uwid);
+	const old = parseWeapon(doc);
+	if (!old) return { error: 'missing' };
+	const WeaponClass = WeaponInterface.weapons[doc.wid];
+	const q = Math.max(0, Math.min(100, Math.round(quality)));
+	let qualities = (doc.stat || []).slice();
+	const passives = old.passives.slice();
+	if (passiveId !== undefined) {
+		const Passive = WeaponInterface.allPassives[passiveId];
+		if (!Passive) return { error: 'passive' };
+		if (!slot || slot < 1 || slot > passives.length) return { error: 'slot', max: passives.length };
+		const size = new Passive(null, true).qualityList.length;
+		passives[slot - 1] = new Passive(Array(size).fill(q), null, { wear: doc.wear || 0 });
+	} else {
+		if (statIndex !== undefined) {
+			if (statIndex < 1 || statIndex > qualities.length) return { error: 'stat', max: qualities.length };
+			qualities[statIndex - 1] = q;
+		} else qualities = qualities.map(() => q);
+	}
+	const next = new WeaponClass(passives, qualities, null, {
+		wear: doc.wear || 0, hasTT: !!doc.hasTT, kills: doc.kills || 0, rrCount: doc.rrCount || 0, rrAttempt: doc.rrAttempt || 0
+	});
+	const set = {
+		stat: next.qualities.slice(),
+		passives: next.passives.map((p) => ({ id: p.id, stat: p.qualities.slice() })),
+		avg: next.avgQuality,
+		pending: null
+	};
+	const updated = await Weapon.findOneAndUpdate({ uwid }, { $set: set }, { new: true }).lean();
+	return { weapon: parseWeapon(updated), doc: updated };
+}
+
 /* Senjata yang dipegang hewan-hewan tertentu (map animalKey -> doc) */
 async function weaponsForAnimals(userId, names) {
 	if (!names.length) return {};
@@ -315,5 +354,5 @@ module.exports = {
 	SELL_PRICES, SHARD_PRICES, RANK_NAMES, REROLL_PRICE, SORTS,
 	rankFromAlias, shortenUWID, expandUWID, parseWeapon, toDoc, nextUwid, randomWeapon, randomBossWeapon, saveWeapon, saveWeapons,
 	getWeaponDoc, getWeapon, listWeapons, countByType, equip, unequip, setFavorite, addKills, rankBounds,
-	removeWeapon, removeRank, findRankWeapons, startReroll, pendingWeapon, confirmReroll, cancelReroll, weaponsForAnimals
+	removeWeapon, removeRank, findRankWeapons, ownerEdit, startReroll, pendingWeapon, confirmReroll, cancelReroll, weaponsForAnimals
 };
