@@ -38,7 +38,7 @@ function animalDisplayText(animal) {
 	let text = `Lvl.${s.lvl} ${animal.animal.value} ${animal.nickname}${buffText(animal)}\n${bar}\n`;
 	text += `\`${nonNeg(s.hp[0])} HP\` ${WeaponInterface.strEmoji} \`${Math.ceil(s.att[0] + s.att[1])}\` ${WeaponInterface.prEmoji} \`${WeaponInterface.resToPrettyPercent(s.pr)}\`\n`;
 	text += `\`${nonNeg(s.wp[0])} WP\` ${WeaponInterface.magEmoji} \`${Math.ceil(s.mag[0] + s.mag[1])}\` ${WeaponInterface.mrEmoji} \`${WeaponInterface.resToPrettyPercent(s.mr)}\``;
-	if (animal.weapon) text += `\n${weaponText(animal.weapon)} ${animal.weapon.avgQuality}%`;
+	text += animal.weapon ? `\n${weaponText(animal.weapon)} ${animal.weapon.avgQuality}%` : '\n_no weapon_';
 	return text;
 }
 
@@ -47,7 +47,7 @@ function animalCompactText(animal) {
 	const s = animal.stats;
 	let text = `L.${s.lvl} ${animal.animal.value} ${animal.nickname}${buffText(animal)}\n`;
 	text += `\`${nonNeg(s.hp[0])} HP\` \`${nonNeg(s.wp[0])} WP\``;
-	if (animal.weapon) text += ` ${weaponText(animal.weapon)}`;
+	text += animal.weapon ? ` ${weaponText(animal.weapon)}` : ' _no weapon_'; // seperti OwO, berlaku untuk lawan bot maupun tim pemain
 	return text;
 }
 
