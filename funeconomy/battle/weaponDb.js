@@ -305,7 +305,8 @@ async function cancelReroll(userId, uwid) {
 /*
  * Khusus pemilik bot: ubah pasif atau stat senjata (milik siapa pun, termasuk weapon boss) tanpa gacha dan gratis.
  *   { slot, passiveId, quality }  -> ganti pasif di slot itu (quality 0-100, semua stat pasif diisi nilai yang sama)
- *   { statIndex, quality }        -> set kualitas satu stat (statIndex mulai 1), atau semua stat kalau statIndex kosong
+ *   { statIndex, quality }        -> set kualitas satu stat (statIndex mulai 1). Kalau statIndex kosong: SEMUA stat dan semua pasif diisi nilai itu
+ *                                    (kualitas rata-rata weapon dihitung dari stat + pasif, jadi 100 baru jadi 100% kalau pasif ikut 100)
  * Return { weapon, doc } hasil baru, atau { error }.
  */
 async function ownerEdit(uwid, { slot, passiveId, statIndex, quality = 100 } = {}) {
@@ -326,7 +327,13 @@ async function ownerEdit(uwid, { slot, passiveId, statIndex, quality = 100 } = {
 		if (statIndex !== undefined) {
 			if (statIndex < 1 || statIndex > qualities.length) return { error: 'stat', max: qualities.length };
 			qualities[statIndex - 1] = q;
-		} else qualities = qualities.map(() => q);
+		} else {
+			qualities = qualities.map(() => q);
+			for (let i = 0; i < passives.length; i++) {
+				const Passive = WeaponInterface.allPassives[passives[i].id];
+				passives[i] = new Passive(Array(passives[i].qualities.length).fill(q), null, { wear: doc.wear || 0 });
+			}
+		}
 	}
 	const next = new WeaponClass(passives, qualities, null, {
 		wear: doc.wear || 0, hasTT: !!doc.hasTT, kills: doc.kills || 0, rrCount: doc.rrCount || 0, rrAttempt: doc.rrAttempt || 0
