@@ -1,12 +1,12 @@
 const {
     ContainerBuilder, TextDisplayBuilder, SeparatorBuilder, SeparatorSpacingSize,
-    ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags, escapeMarkdown
+    ActionRowBuilder, ButtonBuilder, ButtonStyle, StringSelectMenuBuilder, MessageFlags, escapeMarkdown
 } = require('discord.js');
 const cfg = require('./config');
 const { fmt } = require('./utils');
-const FunEconomy = require('../models/funeconomy/schema');
+const top = require('./topCategories');
 
-// Leaderboard cash ala OwO (Components V2): Current Stats -> Rankings -> halaman.
+// Leaderboard ala "owo top" (Components V2): pilih kategori -> Current Stats -> Rankings -> halaman.
 const BUTTON_PREFIX = 'flb';
 const PER_PAGE = 10;
 const ACCENT = 0x7ab8f5;
@@ -14,31 +14,6 @@ const ACCENT_EXPIRED = 0x4f545c; // abu-abu saat kadaluarsa
 const EXPIRE_MS = 10 * 60 * 1000; // 10 menit sejak last updated
 const timers = new Map(); // messageId -> { timeout, ctx }
 const MEDALS = ['<:top1_gold:1565277029161631754>', '<:top2_silver:1565277044386963546>', '<:top3_bronze:1565277040163422219>'];
-
-const scopeFilter = (scope, guildId) => (scope === 'guild' ? { guildIds: guildId } : {});
-const baseFilter = (scope, guildId) => ({ cash: { $gt: 0 }, ...scopeFilter(scope, guildId) });
-
-async function fetchPage({ scope, guildId, page }) {
-    const filter = baseFilter(scope, guildId);
-    const total = await FunEconomy.countDocuments(filter);
-    const pages = Math.max(1, Math.ceil(total / PER_PAGE));
-    const current = Math.min(Math.max(page, 1), pages);
-    const rows = await FunEconomy.find(filter)
-        .sort({ cash: -1, _id: 1 })
-        .skip((current - 1) * PER_PAGE)
-        .limit(PER_PAGE)
-        .select('userId cash')
-        .lean();
-    return { rows, total, pages, page: current };
-}
-
-async function rankOf(userId, { scope, guildId }) {
-    const me = await FunEconomy.findOne({ userId, ...scopeFilter(scope, guildId) }).select('cash').lean();
-    const cash = me?.cash ?? 0;
-    if (cash <= 0) return { rank: null, cash: 0 };
-    const ahead = await FunEconomy.countDocuments({ cash: { $gt: cash }, ...scopeFilter(scope, guildId) });
-    return { rank: ahead + 1, cash };
-}
 
 async function resolveName(client, guild, scope, id) {
     const user = client.users.cache.get(id) ?? await client.users.fetch(id).catch(() => null);
@@ -61,46 +36,81 @@ const btn = (id, opts) => {
     return b;
 };
 
-/** Bangun pesan leaderboard. state: { ownerId, scope, page } */
+const divider = () => new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small);
+
+const categoryTitle = (cat, scope, guild) => (scope === 'guild'
+    ? `${cat.name} Leaderboard`
+    : `Global ${cat.name} Leaderboard`);
+
+/** Menu pilih kategori. current = kategori yang sedang ditampilkan (atau null di halaman pilihan). */
+function categoryMenu({ ownerId, scope, current, expired, guild }) {
+    const menu = new StringSelectMenuBuilder()
+        .setCustomId(`${BUTTON_PREFIX}:cat:${ownerId}:${scope}`)
+        .setPlaceholder('Select a Category')
+        .setDisabled(!!expired);
+    for (const key of top.ORDER) {
+        const cat = top.CATEGORIES[key];
+        const option = { label: categoryTitle(cat, scope, guild).slice(0, 100), description: cat.desc.slice(0, 100), value: key, default: key === current };
+        const emoji = top.parseEmoji(cat.emoji);
+        if (emoji) option.emoji = emoji;
+        menu.addOptions(option);
+    }
+    return new ActionRowBuilder().addComponents(menu);
+}
+
+/** Halaman pilihan kategori ("Please select a global leaderboard category:"). */
+function buildPicker(guild, state) {
+    const { scope, ownerId, expired } = state;
+    const title = scope === 'guild'
+        ? `### 🏠 Please select a server leaderboard category:`
+        : `### ${top.globe()} Please select a global leaderboard category:`;
+    const container = new ContainerBuilder()
+        .setAccentColor(expired ? ACCENT_EXPIRED : ACCENT)
+        .addTextDisplayComponents(new TextDisplayBuilder().setContent(title))
+        .addActionRowComponents(categoryMenu({ ownerId, scope, current: null, expired, guild }));
+    return { components: [container], allowedMentions: { parse: [] } };
+}
+
+/** Bangun pesan leaderboard. state: { ownerId, scope, cat, page } (cat kosong = halaman pilihan). */
 async function build(client, guild, viewer, state) {
+    if (!state.cat || !top.CATEGORIES[state.cat]) return buildPicker(guild, state);
     const { scope } = state;
+    const key = state.cat;
+    const cat = top.CATEGORIES[key];
     const guildId = guild.id;
-    const data = await fetchPage({ scope, guildId, page: state.page });
-    const mine = await rankOf(viewer.id, { scope, guildId });
+    const data = await top.fetchPage(key, { scope, guildId, page: state.page, perPage: PER_PAGE });
+    const mine = await top.rankOf(key, viewer.id, { scope, guildId });
     const myPage = mine.rank ? Math.ceil(mine.rank / PER_PAGE) : null;
     const expired = !!state.expired;
-    const id = (action, page) => `${BUTTON_PREFIX}:${action}:${state.ownerId}:${scope}:${page}`;
+    const id = (action, page) => `${BUTTON_PREFIX}:${action}:${state.ownerId}:${scope}:${key}:${page}`;
 
-    const title = scope === 'guild'
-        ? `${escapeMarkdown(guild.name)} ${cfg.CASH_NAME} Leaderboard`
-        : `Global ${cfg.CASH_NAME} Leaderboard`;
-    const header = `## <:cash:1555123079406026832> ${title}\nLeaderboard for the amount of ${cfg.CASH_NAME} you have.`;
+    const header = cat.desc;
 
     const pct = topPercent(mine.rank, data.total);
     const stats = [
         '### <:trackstats:1563476992853278830> Your Current Stats',
         `-# **User:** @${escapeMarkdown(viewer.username)}`,
         `-# **Rank:** ${mine.rank ? `#${fmt(mine.rank)} *(Top ${pct}%)*` : 'Unranked'}`,
-        `-# **${cfg.CASH_NAME[0].toUpperCase()}${cfg.CASH_NAME.slice(1)}:** ${fmt(mine.cash)}`
+        ...(cat.stat && mine.row ? cat.stat(mine.row, fmt).map((l) => `-# ${l}`) : [`-# **${cat.statLabel}:** ${fmt(mine.value)}`])
     ].join('\n');
 
     const start = (data.page - 1) * PER_PAGE;
     const lines = await Promise.all(data.rows.map(async (row, i) => {
         const pos = start + i + 1;
-        const name = await resolveName(client, guild, scope, row.userId);
+        const name = await resolveName(client, guild, scope, row.uid);
         const prefix = pos <= 3 ? MEDALS[pos - 1] : `**${pos}.**`;
-        const you = row.userId === viewer.id ? ' <:you:1565566050836152350>' : '';
-        return `${prefix} ${name}${you}\n-# ${cfg.CASH_NAME}: \`${fmt(row.cash)}\``;
+        const you = row.uid === viewer.id ? ' <:you:1565566050836152350>' : '';
+        const detail = cat.row ? cat.row(row, fmt) : `${cat.rowLabel}: \`${fmt(row.v)}\``;
+        return `${prefix} ${name}${you}\n-# ${detail}`;
     }));
     const rankings = `### <:trophy_gold:1565277035880910848> Rankings\n${lines.length ? lines.join('\n') : 'Nobody is on this leaderboard yet!'}`;
 
     const nowSec = Math.floor((state.updatedAt ?? Date.now()) / 1000);
-    const footer = `-# Last updated: <t:${nowSec}:R> • Total players: ${fmt(data.total)}`;
-
-    const divider = () => new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small);
+    const footer = `-# Last updated: <t:${nowSec}:R> • Total ${cat.totalLabel || 'players'}: ${fmt(data.total)}`;
 
     const container = new ContainerBuilder()
         .setAccentColor(expired ? ACCENT_EXPIRED : ACCENT)
+        .addActionRowComponents(categoryMenu({ ownerId: state.ownerId, scope, current: key, expired, guild }))
         .addTextDisplayComponents(new TextDisplayBuilder().setContent(header))
         .addSeparatorComponents(divider())
         .addTextDisplayComponents(new TextDisplayBuilder().setContent(stats))
@@ -125,12 +135,12 @@ async function build(client, guild, viewer, state) {
     return { components: [container], allowedMentions: { parse: [] } };
 }
 
-async function send(message, client, scope) {
-    const payload = await build(client, message.guild, message.author, {
-        ownerId: message.author.id, scope, page: 1
-    });
+/** category (opsional): langsung buka kategori itu; kosong = tampilkan menu pilihan seperti OwO. */
+async function send(message, client, scope, category = null) {
+    const state = { ownerId: message.author.id, scope, cat: category, page: 1 };
+    const payload = await build(client, message.guild, message.author, state);
     const sent = await message.channel.send({ ...payload, flags: MessageFlags.IsComponentsV2 });
-    schedule(sent, { client, guild: message.guild, viewer: message.author, state: { ownerId: message.author.id, scope, page: 1, updatedAt: Date.now() } });
+    schedule(sent, { client, guild: message.guild, viewer: message.author, state: { ...state, updatedAt: Date.now() } });
     return sent;
 }
 
@@ -148,8 +158,15 @@ async function expire(msg, ctx) {
     await msg.edit(payload);
 }
 
+/** Tombol (flb:<aksi>:<owner>:<scope>:<kategori>:<halaman>) dan menu kategori (flb:cat:<owner>:<scope>). */
 async function handleButton(interaction) {
-    const [, , ownerId, scope, pageRaw] = interaction.customId.split(':');
+    const parts = interaction.customId.split(':');
+    const ownerId = parts[2];
+    const scope = parts[3];
+    const isMenu = typeof interaction.isStringSelectMenu === 'function' && interaction.isStringSelectMenu();
+    let cat = isMenu ? interaction.values?.[0] : (parts[4] && top.CATEGORIES[parts[4]] ? parts[4] : 'cash');
+    if (isMenu && !top.CATEGORIES[cat]) cat = null;
+    const pageRaw = isMenu ? 1 : (parts[5] ?? parts[4]);
     if (interaction.user.id !== ownerId) {
         return interaction.reply({
             content: `${cfg.EMOJI.ERROR} | This leaderboard isn't yours! Use \`${cfg.PREFIX}rank\` to open your own.`,
@@ -163,12 +180,12 @@ async function handleButton(interaction) {
     if (!timers.has(msg.id) && Date.now() - lastUpdated >= EXPIRE_MS) {
         await interaction.deferUpdate();
         const payload = await build(interaction.client, interaction.guild, interaction.user, {
-            ownerId, scope: realScope, page: Number(pageRaw) || 1, updatedAt: lastUpdated, expired: true
+            ownerId, scope: realScope, cat, page: Number(pageRaw) || 1, updatedAt: lastUpdated, expired: true
         });
         return interaction.editReply(payload);
     }
     await interaction.deferUpdate();
-    const state = { ownerId, scope: realScope, page: Number(pageRaw) || 1, updatedAt: Date.now() };
+    const state = { ownerId, scope: realScope, cat, page: Number(pageRaw) || 1, updatedAt: Date.now() };
     const payload = await build(interaction.client, interaction.guild, interaction.user, state);
     await interaction.editReply(payload);
     schedule(msg, { client: interaction.client, guild: interaction.guild, viewer: interaction.user, state });

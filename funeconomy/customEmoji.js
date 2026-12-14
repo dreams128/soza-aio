@@ -29,6 +29,7 @@ const DEFS = {
     lring: { animated: true, fallback: '🟠💍' },
     fring: { animated: true, fallback: '🟡💍' },
     shard: { fallback: '🧩' },
+    globe: { fallback: '🌍' },
     essence: { animated: true, fallback: '✨' },
     // Snail Garden: gambar dibalik (hadap kanan). Siput hadap kanan di baris genap, hewan pemangsa hadap kanan di baris ganjil.
     snail_r: { fallback: '🐌' },
