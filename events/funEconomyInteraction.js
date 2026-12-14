@@ -16,7 +16,7 @@ module.exports = {
     name: 'interactionCreate',
     async execute(interaction, client) {
         // Tombol, plus select menu untuk daftar senjata (fbattle:wps).
-        if (!interaction.isButton() && !(interaction.isStringSelectMenu?.() && interaction.customId.startsWith(`${battleButtons.BUTTON_PREFIX}:`))) return;
+        if (!interaction.isButton() && !(interaction.isStringSelectMenu?.() && (interaction.customId.startsWith(`${battleButtons.BUTTON_PREFIX}:`) || interaction.customId.startsWith(`${leaderboard.BUTTON_PREFIX}:`)))) return;
 
         if (interaction.customId.startsWith(`${register.BUTTON_PREFIX}:`)) {
             return register.handleButton(interaction);
