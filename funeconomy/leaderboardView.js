@@ -43,9 +43,9 @@ const categoryTitle = (cat, scope, guild) => (scope === 'guild'
     : `Global ${cat.name} Leaderboard`);
 
 /** Menu pilih kategori. current = kategori yang sedang ditampilkan (atau null di halaman pilihan). */
-function categoryMenu({ ownerId, scope, current, expired, guild }) {
+function categoryMenu({ ownerId, scope, current, expired, guild, my }) {
     const menu = new StringSelectMenuBuilder()
-        .setCustomId(`${BUTTON_PREFIX}:cat:${ownerId}:${scope}`)
+        .setCustomId(`${BUTTON_PREFIX}:cat:${ownerId}:${scope}${my ? ':my' : ''}`)
         .setPlaceholder('Select a Category')
         .setDisabled(!!expired);
     for (const key of top.ORDER) {
@@ -67,7 +67,7 @@ function buildPicker(guild, state) {
     const container = new ContainerBuilder()
         .setAccentColor(expired ? ACCENT_EXPIRED : ACCENT)
         .addTextDisplayComponents(new TextDisplayBuilder().setContent(title))
-        .addActionRowComponents(categoryMenu({ ownerId, scope, current: null, expired, guild }));
+        .addActionRowComponents(categoryMenu({ ownerId, scope, current: null, expired, guild, my: state.my }));
     return { components: [container], allowedMentions: { parse: [] } };
 }
 
@@ -78,11 +78,13 @@ async function build(client, guild, viewer, state) {
     const key = state.cat;
     const cat = top.CATEGORIES[key];
     const guildId = guild.id;
-    const data = await top.fetchPage(key, { scope, guildId, page: state.page, perPage: PER_PAGE });
     const mine = await top.rankOf(key, viewer.id, { scope, guildId });
     const myPage = mine.rank ? Math.ceil(mine.rank / PER_PAGE) : null;
+    // Mode "smy": begitu kategori dipilih, langsung buka halaman yang berisi posisi kita (seperti tombol My Rank).
+    const wantPage = state.jumpToMe && myPage ? myPage : state.page;
+    const data = await top.fetchPage(key, { scope, guildId, page: wantPage, perPage: PER_PAGE });
     const expired = !!state.expired;
-    const id = (action, page) => `${BUTTON_PREFIX}:${action}:${state.ownerId}:${scope}:${key}:${page}`;
+    const id = (action, page) => `${BUTTON_PREFIX}:${action}:${state.ownerId}:${scope}:${key}:${page}${state.my ? ':my' : ''}`;
 
     const header = cat.desc;
 
@@ -110,7 +112,7 @@ async function build(client, guild, viewer, state) {
 
     const container = new ContainerBuilder()
         .setAccentColor(expired ? ACCENT_EXPIRED : ACCENT)
-        .addActionRowComponents(categoryMenu({ ownerId: state.ownerId, scope, current: key, expired, guild }))
+        .addActionRowComponents(categoryMenu({ ownerId: state.ownerId, scope, current: key, expired, guild, my: state.my }))
         .addTextDisplayComponents(new TextDisplayBuilder().setContent(header))
         .addSeparatorComponents(divider())
         .addTextDisplayComponents(new TextDisplayBuilder().setContent(stats))
@@ -136,8 +138,8 @@ async function build(client, guild, viewer, state) {
 }
 
 /** category (opsional): langsung buka kategori itu; kosong = tampilkan menu pilihan seperti OwO. */
-async function send(message, client, scope, category = null) {
-    const state = { ownerId: message.author.id, scope, cat: category, page: 1 };
+async function send(message, client, scope, category = null, my = false) {
+    const state = { ownerId: message.author.id, scope, cat: category, page: 1, my, jumpToMe: my };
     const payload = await build(client, message.guild, message.author, state);
     const sent = await message.channel.send({ ...payload, flags: MessageFlags.IsComponentsV2 });
     schedule(sent, { client, guild: message.guild, viewer: message.author, state: { ...state, updatedAt: Date.now() } });
@@ -167,6 +169,7 @@ async function handleButton(interaction) {
     let cat = isMenu ? interaction.values?.[0] : (parts[4] && top.CATEGORIES[parts[4]] ? parts[4] : 'cash');
     if (isMenu && !top.CATEGORIES[cat]) cat = null;
     const pageRaw = isMenu ? 1 : (parts[5] ?? parts[4]);
+    const my = isMenu ? parts[4] === 'my' : parts[6] === 'my';
     if (interaction.user.id !== ownerId) {
         return interaction.reply({
             content: `${cfg.EMOJI.ERROR} | This leaderboard isn't yours! Use \`${cfg.PREFIX}rank\` to open your own.`,
@@ -180,12 +183,12 @@ async function handleButton(interaction) {
     if (!timers.has(msg.id) && Date.now() - lastUpdated >= EXPIRE_MS) {
         await interaction.deferUpdate();
         const payload = await build(interaction.client, interaction.guild, interaction.user, {
-            ownerId, scope: realScope, cat, page: Number(pageRaw) || 1, updatedAt: lastUpdated, expired: true
+            ownerId, scope: realScope, cat, my, page: Number(pageRaw) || 1, updatedAt: lastUpdated, expired: true
         });
         return interaction.editReply(payload);
     }
     await interaction.deferUpdate();
-    const state = { ownerId, scope: realScope, cat, page: Number(pageRaw) || 1, updatedAt: Date.now() };
+    const state = { ownerId, scope: realScope, cat, my, jumpToMe: my && isMenu, page: Number(pageRaw) || 1, updatedAt: Date.now() };
     const payload = await build(interaction.client, interaction.guild, interaction.user, state);
     await interaction.editReply(payload);
     schedule(msg, { client: interaction.client, guild: interaction.guild, viewer: interaction.user, state });
